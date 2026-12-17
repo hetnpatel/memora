@@ -1,14 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ModeProps } from '../Review'
 import { canListen, listen, speak, stopListening, stopSpeech } from '../../core/speech'
-import { stripHtml } from '../../core/render'
+import { answerOnly as split, stripHtml } from '../../core/render'
 import { IMic } from '../../ui/Icons'
 
-const answerOnly = (a: string) => a.split(/<hr id=["']?answer["']?>/)[1] ?? a
 const CMDS: [string, string][] = [['again', 'Missed'], ['good', 'Got it'], ['repeat', 'Re-read'], ['skip', 'Later']]
 
 /** Reads the card aloud; grade by voice ("again", "good", "repeat", "skip") or by tapping. */
 export default function Audio({ card, onGrade, timer }: ModeProps) {
+  const answerOnly = (a: string) => split(card.q, a)
   const [flipped, setFlipped] = useState(false)
   const [state, setState] = useState<'reading' | 'listening' | 'paused'>('reading')
   const live = useRef(true)

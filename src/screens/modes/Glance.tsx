@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ModeProps } from '../Review'
 import { IUp } from '../../ui/Icons'
+import { answerOnly } from '../../core/render'
 
 /** Tap the card to flip; swipe left = missed, right = got it; long-press Got it = easy. */
 export default function Glance({ card, onGrade }: ModeProps) {
@@ -45,7 +46,7 @@ export default function Glance({ card, onGrade }: ModeProps) {
           <div className="cardhtml" style={{ marginTop: 'auto', fontSize: flipped ? 22 : 30, lineHeight: 1.25, letterSpacing: '-.01em' }} dangerouslySetInnerHTML={{ __html: card.q }} />
         </div>
         {flipped && (
-          <div className="card cardhtml" style={{ borderRadius: 36, padding: 24, fontSize: 22, lineHeight: 1.35, flex: 1, overflow: 'auto' }} dangerouslySetInnerHTML={{ __html: card.a.includes('id=answer') ? card.a.split(/<hr id=["']?answer["']?>/)[1] ?? card.a : card.a }} />
+          <div className="card cardhtml" style={{ borderRadius: 36, padding: 24, fontSize: 22, lineHeight: 1.35, flex: 1, overflow: 'auto' }} dangerouslySetInnerHTML={{ __html: answerOnly(card.q, card.a) }} />
         )}
       </section>
       <p className="muted" style={{ margin: 0, textAlign: 'center', fontSize: 14 }}>{flipped ? 'Swipe or tap to grade · long-press Got it for Easy' : 'Tap the card to flip'}</p>

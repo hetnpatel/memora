@@ -28,3 +28,9 @@ it('marks missing media', () => {
 it('strips html for speech', () => {
   expect(stripHtml('<b>Na+</b>&nbsp;and <span class="cloze-q">[...]</span>')).toBe('Na+ and blank')
 })
+import { answerOnly } from './render'
+it('extracts just the answer part of the back side', () => {
+  expect(answerOnly('Q', 'Q<hr id=answer>A')).toBe('A')
+  expect(answerOnly('Q', 'Q<hr>A')).toBe('A')
+  expect(answerOnly('Na+ [...]', 'Na+ <b>x</b>')).toBe('Na+ <b>x</b>')
+})

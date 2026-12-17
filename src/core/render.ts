@@ -66,3 +66,11 @@ export function stripHtml(html: string): string {
     .replace(/\s+/g, ' ')
     .trim()
 }
+
+/** The back side minus the repeated front: split at Anki's answer divider, else drop a leading copy of the question. */
+export function answerOnly(q: string, a: string): string {
+  const m = a.split(/<hr id=["']?answer["']?\s*\/?>/i)
+  if (m.length > 1) return m.slice(1).join('')
+  if (q && a.startsWith(q)) return a.slice(q.length).replace(/^\s*(<br\s*\/?>|<hr\s*\/?>)\s*/i, '')
+  return a
+}
