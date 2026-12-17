@@ -1,0 +1,58 @@
+import Dexie, { type Table } from 'dexie'
+import type { AnkiPackage, Model, Note } from './anki'
+
+export type Rating = 1 | 2 | 3 | 4
+export type CardRow = { key: string; nid: number; ord: number; mid: string; deck: string; tags: string[]; due: number; fsrs?: string; reps: number; lapses: number }
+export type RevRow = { id: number; cardKey: string; rating: Rating; ts: number; ms: number; source: 'anki' | 'app'; synced: 0 | 1 }
+
+class StudyDB extends Dexie {
+  notes!: Table<Note, number>
+  cards!: Table<CardRow, string>
+  models!: Table<Model & { id: string }, string>
+  media!: Table<{ name: string; blob: Blob }, string>
+  revlog!: Table<RevRow, number>
+  kv!: Table<{ k: string; v: unknown }, string>
+  constructor() {
+    super('recall')
+    this.version(1).stores({
+      notes: 'id', cards: 'key, nid, due, deck, *tags', models: 'id', media: 'name',
+      revlog: 'id, cardKey, ts, synced', kv: 'k',
+    })
+  }
+}
+export const db = new StudyDB()
+
+export const cardKey = (nid: number, ord: number) => `${nid}:${ord}`
+const BATCH = 1000
+
+async function chunked<T>(items: T[], put: (b: T[]) => Promise<unknown>, onStep?: () => void) {
+  for (let i = 0; i < items.length; i += BATCH) { await put(items.slice(i, i + BATCH)); onStep?.() }
+}
+
+/** Writes a package to IndexedDB. Re-importing updates content, never duplicates or erases progress. */
+export async function importPackage(pkg: AnkiPackage, onProgress?: (p: number) => void): Promise<{ cards: number; revs: number }> {
+  const noteById = new Map(pkg.notes.map((n) => [n.id, n]))
+  const keyByCid = new Map(pkg.cards.map((c) => [c.id, cardKey(c.nid, c.ord)]))
+  const existing = new Map((await db.cards.bulkGet([...keyByCid.values()])).filter(Boolean).map((c) => [c!.key, c!]))
+  const cards: CardRow[] = pkg.cards.map((c) => {
+    const key = cardKey(c.nid, c.ord), n = noteById.get(c.nid)
+    const old = existing.get(key)
+    return { key, nid: c.nid, ord: c.ord, mid: n?.mid ?? '', deck: pkg.decks[c.did] ?? 'Default', tags: n?.tags ?? [], due: old?.due ?? 0, fsrs: old?.fsrs, reps: old?.reps ?? 0, lapses: old?.lapses ?? 0 }
+  })
+  const revs: RevRow[] = pkg.revlog.filter((r) => keyByCid.has(r.cid)).map((r) => ({
+    id: r.id, cardKey: keyByCid.get(r.cid)!, rating: r.ease, ts: r.id, ms: r.time, source: 'anki', synced: 0,
+  }))
+  const steps = Math.ceil(pkg.notes.length / BATCH) + Math.ceil(cards.length / BATCH) + Math.ceil(revs.length / BATCH) + 1
+  let done = 0
+  const tick = () => onProgress?.(0.6 + 0.4 * (++done / steps))
+  await db.models.bulkPut(Object.entries(pkg.models).map(([id, m]) => ({ ...m, id })))
+  await chunked(pkg.notes, (b) => db.notes.bulkPut(b), tick)
+  await chunked(cards, (b) => db.cards.bulkPut(b), tick)
+  await chunked(revs, (b) => db.revlog.bulkPut(b), tick)
+  for (const [name, blob] of pkg.media) await db.media.put({ name, blob })
+  tick()
+  return { cards: cards.length, revs: revs.length }
+}
+
+export const kvGet = async <T>(k: string, d: T): Promise<T> => ((await db.kv.get(k))?.v as T) ?? d
+export const kvSet = (k: string, v: unknown) => db.kv.put({ k, v })
