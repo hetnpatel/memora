@@ -11,6 +11,11 @@
 }
 * { box-sizing: border-box; }
 html, body, #root { margin: 0; height: 100%; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+button:disabled { opacity: .45; cursor: default; }
+.page { padding-top: max(20px, env(safe-area-inset-top)) !important; padding-bottom: max(28px, env(safe-area-inset-bottom)) !important; }
+.today-grid { display: flex; flex-direction: column; gap: 14px; }
+@media (min-width: 900px) { .today-grid { display: grid; grid-template-columns: 1.1fr 1fr; align-items: start; } }
 body { background: var(--bg); color: var(--text); font-family: Inter, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; }

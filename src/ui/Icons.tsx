@@ -6,5 +6,5 @@ export const IUp = () => <svg {...P}><path d="M7 17L17 7M9 7h8v8" /></svg>
 export const IX = () => <svg {...P}><path d="M6 6l12 12M18 6L6 18" /></svg>
 export const IUndo = () => <svg {...P}><path d="M9 14L4 9l5-5" /><path d="M4 9h10a6 6 0 010 12h-3" /></svg>
 export const IMic = () => <svg {...P} width={36} height={36}><rect x="9" y="2" width="6" height="12" rx="3" /><path d="M5 11a7 7 0 0014 0M12 18v4" /></svg>
-export const IGear = () => <svg {...P}><circle cx="12" cy="12" r="3" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2" /></svg>
+export const IGear = () => <svg {...P}><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" /><circle cx="16" cy="6" r="2" /><circle cx="10" cy="12" r="2" /><circle cx="18" cy="18" r="2" /></svg>
 export const IPlus = () => <svg {...P}><path d="M12 5v14M5 12h14" /></svg>

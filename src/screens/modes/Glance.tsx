@@ -27,8 +27,8 @@ export default function Glance({ card, onGrade }: ModeProps) {
     const d = dx
     start.current = null; setDx(0)
     if (Math.abs(d) < 10) { setFlipped(true); return }
-    if (flipped && d < -80) onGrade(1)
-    else if (flipped && d > 80) onGrade(3)
+    if (flipped && d < -80) { navigator.vibrate?.(12); onGrade(1) }
+    else if (flipped && d > 80) { navigator.vibrate?.(12); onGrade(3) }
   }
 
   return (
@@ -38,7 +38,8 @@ export default function Glance({ card, onGrade }: ModeProps) {
         onPointerMove={(e) => start.current !== null && setDx(e.clientX - start.current)}
         onPointerUp={up} onPointerCancel={() => { start.current = null; setDx(0) }}
         style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 12, touchAction: 'pan-y', transform: `translateX(${dx}px) rotate(${dx / 40}deg)`, transition: start.current === null ? 'transform .2s' : 'none', userSelect: 'none' }}>
-        <div style={{ background: 'var(--accent)', color: 'var(--on-accent)', borderRadius: 36, padding: 24, display: 'flex', flexDirection: 'column', gap: 16, minHeight: 240, flex: flipped ? '0 0 auto' : 1 }}>
+        {flipped && Math.abs(dx) > 20 && <div aria-hidden="true" className="pill" style={{ position: 'fixed', top: '40%', left: '50%', transform: 'translateX(-50%)', zIndex: 2, fontSize: 20, fontWeight: 500, padding: '14px 24px', opacity: Math.min(1, Math.abs(dx) / 80), background: dx < 0 ? 'var(--miss-b)' : 'var(--primary)', color: dx < 0 ? 'var(--text)' : 'var(--on-primary)' }}>{dx < 0 ? '← Missed' : 'Got it →'}</div>}
+        <div style={{ background: 'var(--accent)', color: 'var(--on-accent)', borderRadius: 36, padding: 24, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 16, minHeight: 240, flex: flipped ? '0 0 auto' : 1 }}>
           <div className="row" style={{ justifyContent: 'space-between' }}>
             <span className="pill" style={{ background: 'rgba(255,255,255,.45)', padding: '8px 14px', fontSize: 14 }}>{card.tags.slice(0, 2).join(' · ') || 'Card'}</span>
             <span className="pill" style={{ background: '#fff', color: '#111', width: 48, height: 48, justifyContent: 'center', padding: 0 }} aria-hidden="true"><IUp /></span>
