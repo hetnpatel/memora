@@ -1,0 +1,35 @@
+:root {
+  --bg: #E9EAEC; --card: #FFFFFF; --soft: #F1F1F3; --text: #111; --muted: #6B6F76;
+  --line: #D6D8DC; --accent: #FF9F1C; --on-accent: #111; --primary: #111; --on-primary: #fff;
+  --miss-a: #B9BCC2; --miss-b: #E4E5E8;
+  color-scheme: light;
+}
+[data-theme='dark'] {
+  --bg: #0E1116; --card: #171B22; --soft: #1C2129; --text: #E8EAF0; --muted: #9AA3B2;
+  --line: #262C36; --primary: #E8EAF0; --on-primary: #0E1116; --miss-a: #3A4250; --miss-b: #1C2129;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body, #root { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--text); font-family: Inter, system-ui, sans-serif; -webkit-tap-highlight-color: transparent; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; }
+a { color: inherit; }
+.hatch { background: repeating-linear-gradient(135deg, var(--accent) 0 3px, #FFE0B0 3px 9px); }
+.hatchg { background: repeating-linear-gradient(135deg, var(--miss-a) 0 3px, var(--miss-b) 3px 9px); }
+.page { max-width: 1100px; margin: 0 auto; padding: 20px 18px 28px; min-height: 100%; display: flex; flex-direction: column; gap: 14px; }
+.card { background: var(--card); border-radius: 28px; padding: 20px; }
+.pill { border-radius: 999px; padding: 10px 16px; display: inline-flex; align-items: center; gap: 8px; }
+.btn { border-radius: 999px; min-height: 56px; padding: 0 22px; font-weight: 500; font-size: 17px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.btn-primary { background: var(--primary); color: var(--on-primary); }
+.btn-accent { background: var(--accent); color: var(--on-accent); }
+.btn-soft { background: var(--card); color: var(--text); }
+.big { font-weight: 300; letter-spacing: -.04em; line-height: 1; }
+.muted { color: var(--muted); }
+.row { display: flex; gap: 10px; align-items: center; }
+.grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.cardhtml img { max-width: 100%; height: auto; border-radius: 12px; }
+.cardhtml .cloze { background: var(--accent); color: var(--on-accent); border-radius: 6px; padding: 0 6px; }
+.cardhtml .cloze-q { border-bottom: 2px dashed var(--accent); padding: 0 6px; }
+.missing-media { font-size: 12px; opacity: .6; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
