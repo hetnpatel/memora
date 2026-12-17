@@ -1,0 +1,95 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { loadCard, type CardView } from '../core/cardview'
+import type { CardRow, Rating } from '../core/db'
+import { usePomodoro } from '../core/pomodoro'
+import { buildQueue, grade, previewIntervals, undoLast } from '../core/scheduler'
+import { bumpNewToday, todayStats } from '../core/stats'
+import { stopListening, stopSpeech } from '../core/speech'
+import { db } from '../core/db'
+import { go, type Mode, type Settings } from '../settings'
+import { IClock, IUndo, IX } from '../ui/Icons'
+import Glance from './modes/Glance'
+import Classic from './modes/Classic'
+import Audio from './modes/Audio'
+import BreakRecap from './BreakRecap'
+
+export type ModeProps = { card: CardView; intervals?: Record<Rating, string>; onGrade: (r: Rating) => void; timer: string; left: number }
+
+export default function Review({ settings, q }: { settings: Settings; q: URLSearchParams }) {
+  const mode = (q.get('mode') as Mode) || settings.mode
+  const min = Number(q.get('min')) || settings.focusMin
+  const pomo = usePomodoro({ focusMin: min, breakMin: min >= settings.focusMin ? settings.breakMin : 0 })
+  const [queue, setQueue] = useState<CardRow[]>()
+  const [card, setCard] = useState<CardView>()
+  const [intervals, setIntervals] = useState<Record<Rating, string>>()
+  const shownAt = useRef(Date.now())
+
+  const refill = useCallback(async () => {
+    const s = await todayStats(settings.newPerDay)
+    setQueue(await buildQueue(new Date(), { newLimit: s.newLeft, max: 500 }))
+  }, [settings.newPerDay])
+
+  useEffect(() => { refill(); pomo.dispatch({ type: 'start', now: Date.now() }); return () => { stopSpeech(); stopListening() } }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    const c = queue?.[0]
+    if (!c) { setCard(undefined); return }
+    let live = true
+    loadCard(c).then((v) => { if (live) { setCard(v); shownAt.current = Date.now() } })
+    previewIntervals(c.key).then((p) => live && setIntervals(p))
+    return () => { live = false }
+  }, [queue])
+
+  const onGrade = useCallback(async (r: Rating) => {
+    const c = queue?.[0]
+    if (!c || !card) return
+    const ms = Math.min(Date.now() - shownAt.current, 120_000)
+    const { due } = await grade(c.key, r, ms)
+    if (card.isNew) await bumpNewToday()
+    pomo.dispatch({ type: 'record', rating: r, ms, tags: card.tags })
+    const again = due - Date.now() < 10 * 60_000 ? [{ ...c, due }] : []
+    setQueue((old) => [...(old ?? []).slice(1), ...again])
+  }, [queue, card, pomo])
+
+  const onUndo = async () => {
+    const key = await undoLast()
+    if (!key) return
+    const row = await db.cards.get(key)
+    if (row) setQueue((old) => [row, ...(old ?? []).filter((x) => x.key !== key)])
+  }
+
+  const rem = Math.ceil(pomo.remainingMs / 1000)
+  const timer = `${Math.floor(rem / 60)}:${String(rem % 60).padStart(2, '0')}`
+  const progress = pomo.endsAt ? 1 - pomo.remainingMs / (min * 60_000) : 0
+
+  if (pomo.phase !== 'focus' && pomo.endsAt) {
+    return <BreakRecap pomo={pomo} short={min < settings.focusMin} timer={timer} onNext={() => pomo.dispatch({ type: pomo.phase === 'break' ? 'skip' : 'start', now: Date.now() })} />
+  }
+
+  const Body = mode === 'audio' ? Audio : mode === 'classic' ? Classic : Glance
+  return (
+    <main className="page" style={{ maxWidth: 720, height: '100%' }}>
+      <header className="row" style={{ justifyContent: 'space-between' }}>
+        <button className="pill btn-soft" aria-label="End session" onClick={() => go('/')}><IX /></button>
+        <span className="pill btn-primary" style={{ fontVariantNumeric: 'tabular-nums' }}><span style={{ color: 'var(--accent)', display: 'flex' }}><IClock /></span>{timer}</span>
+        <span className="pill btn-soft">{queue?.length ?? '–'} left</span>
+        <button className="pill btn-soft" aria-label="Undo last grade" onClick={onUndo}><IUndo /></button>
+      </header>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0,1fr))', gap: 6 }} aria-hidden="true">
+        {Array.from({ length: 6 }, (_, i) => {
+          const at = Math.min(5, Math.floor(progress * 6))
+          return <span key={i} className={i === at ? 'hatch' : ''} style={{ height: 8, borderRadius: 4, background: i < at ? 'var(--primary)' : i > at ? 'var(--line)' : undefined }} />
+        })}
+      </div>
+      {queue && queue.length === 0 ? (
+        <section className="card" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, textAlign: 'center' }}>
+          <span className="big" style={{ fontSize: 64 }}>All done</span>
+          <p className="muted" style={{ margin: 0 }}>Nothing due right now. Come back later or raise your new-card limit.</p>
+          <button className="btn btn-primary" onClick={() => go('/')}>Back to Today</button>
+        </section>
+      ) : card ? (
+        <Body key={card.key + (queue?.length ?? 0)} card={card} intervals={intervals} onGrade={onGrade} timer={timer} left={queue?.length ?? 0} />
+      ) : <p className="muted">Loading…</p>}
+    </main>
+  )
+}

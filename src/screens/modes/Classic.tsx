@@ -1,0 +1,51 @@
+import { useEffect, useState } from 'react'
+import type { ModeProps } from '../Review'
+import type { Rating } from '../../core/db'
+
+const BTN: [Rating, string, string, string][] = [
+  [1, 'Again', 'var(--miss-b)', 'var(--text)'], [2, 'Hard', '#FFE0B0', '#5C3300'],
+  [3, 'Good', 'var(--primary)', 'var(--on-primary)'], [4, 'Easy', 'var(--accent)', '#111'],
+]
+const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+
+/** Show answer, then four buttons with next intervals; optional typed answer. */
+export default function Classic({ card, intervals, onGrade }: ModeProps) {
+  const [flipped, setFlipped] = useState(false)
+  const [typed, setTyped] = useState('')
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).tagName === 'INPUT' && e.key !== 'Enter') return
+      if (!flipped && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); setFlipped(true) }
+      else if (flipped && ['1', '2', '3', '4'].includes(e.key)) onGrade(Number(e.key) as Rating)
+      else if (flipped && e.key === ' ') { e.preventDefault(); onGrade(3) }
+    }
+    addEventListener('keydown', k)
+    return () => removeEventListener('keydown', k)
+  }, [flipped, onGrade])
+  const ok = card.typeAnswer !== undefined && norm(typed) !== '' && (norm(card.typeAnswer).includes(norm(typed)) || norm(typed).includes(norm(card.typeAnswer)))
+
+  return (
+    <>
+      <section className="card cardhtml" style={{ flex: 1, borderRadius: 32, padding: 26, fontSize: 22, lineHeight: 1.45, overflow: 'auto' }} dangerouslySetInnerHTML={{ __html: flipped ? card.a : card.q }} />
+      {card.typeAnswer !== undefined && (
+        <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <span className="muted" style={{ fontSize: 14 }}>Type your answer</span>
+          <input value={typed} onChange={(e) => setTyped(e.target.value)} disabled={flipped} onKeyDown={(e) => e.key === 'Enter' && setFlipped(true)}
+            style={{ padding: 14, borderRadius: 18, border: '1px solid var(--line)', background: 'var(--card)', fontSize: 17 }} />
+          {flipped && <span style={{ fontSize: 14, color: ok ? '#1E7A4F' : '#B3261E' }}>{ok ? '✓ Match' : `✗ Expected: ${card.typeAnswer}`}</span>}
+        </label>
+      )}
+      {flipped ? (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 8 }}>
+          {BTN.map(([r, label, bg, fg]) => (
+            <button key={r} onClick={() => onGrade(r)} style={{ background: bg, color: fg, borderRadius: 22, minHeight: 68, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+              <span style={{ fontWeight: 500 }}>{label}</span><span style={{ fontSize: 13, opacity: .8 }}>{intervals?.[r] ?? ''}</span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <button className="btn btn-primary" style={{ minHeight: 68 }} onClick={() => setFlipped(true)}>Show answer</button>
+      )}
+    </>
+  )
+}

@@ -1,0 +1,39 @@
+import type { usePomodoro } from '../core/pomodoro'
+import { go } from '../settings'
+
+type Pomo = ReturnType<typeof usePomodoro>
+
+export default function BreakRecap({ pomo, short, timer, onNext }: { pomo: Pomo; short: boolean; timer: string; onNext: () => void }) {
+  const s = pomo.summary
+  const onBreak = pomo.phase === 'break' && !short
+  return (
+    <main className="page" style={{ maxWidth: 640 }}>
+      <p style={{ margin: 0, color: 'var(--accent)', fontWeight: 500 }}>{short ? 'Session complete' : `Block ${pomo.block} complete`}</p>
+      <h1 style={{ margin: 0, fontSize: 34, fontWeight: 400, letterSpacing: '-.02em' }}>{onBreak ? 'Nice work. Take a breather.' : 'Nice work.'}</h1>
+      <section style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 10 }}>
+        {[[s.cards, 'cards'], [`${s.pct}%`, 'correct'], [`${s.avgSec}s`, 'per card']].map(([v, l]) => (
+          <div key={l} className="card" style={{ padding: 16 }}><span className="big" style={{ fontSize: 34 }}>{v}</span><p className="muted" style={{ margin: '4px 0 0', fontSize: 13 }}>{l}</p></div>
+        ))}
+      </section>
+      {s.weakest && (
+        <section className="card hatch" style={{ color: '#111' }}>
+          <p style={{ margin: 0, fontSize: 13 }}>Weakest this block</p>
+          <p style={{ margin: '2px 0 0', fontSize: 20, fontWeight: 500 }}>{s.weakest.tag.replaceAll('_', ' ').split('::').pop()} · {s.weakest.pct}%</p>
+        </section>
+      )}
+      {onBreak && (
+        <section className="card" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, minHeight: 240 }}>
+          <div className="orb" style={{ width: 150, height: 150, borderRadius: '50%', background: 'radial-gradient(circle, var(--accent), transparent 70%)', display: 'flex', alignItems: 'center', justifyContent: 'center', animation: 'breathe 5s ease-in-out infinite alternate' }}>
+            <span style={{ fontWeight: 500 }}>Breathe</span>
+          </div>
+          <p className="muted" style={{ margin: 0, textAlign: 'center' }}>In 4 · hold 4 · out 6<br />Then stand up and stretch.</p>
+        </section>
+      )}
+      <div className="row">
+        <button className="btn btn-primary" style={{ flex: 1, minHeight: 64 }} onClick={onNext}>{onBreak ? `Next block in ${timer}` : short ? 'Keep going' : 'Start next block'}</button>
+        <button className="btn btn-soft" style={{ minHeight: 64 }} onClick={() => go('/')}>Done</button>
+      </div>
+      <style>{'@keyframes breathe{from{transform:scale(.8)}to{transform:scale(1.05)}}'}</style>
+    </main>
+  )
+}

@@ -1,4 +1,4 @@
-import { useEffect, useReducer } from 'react'
+import { useEffect, useReducer, useState } from 'react'
 
 export type PomoCfg = { focusMin: number; breakMin: number }
 type Stats = { cards: number; correct: number; ms: number; tags: Record<string, [number, number]> }
@@ -45,10 +45,11 @@ export function blockSummary(s: PomoState) {
 
 export function usePomodoro(cfg: PomoCfg) {
   const [s, dispatch] = useReducer(pomodoroReducer, cfg, initPomodoro)
+  const [now, setNow] = useState(Date.now)
   useEffect(() => {
     if (s.phase === 'idle') return
-    const id = setInterval(() => dispatch({ type: 'tick', now: Date.now() }), 500)
+    const id = setInterval(() => { const t = Date.now(); setNow(t); dispatch({ type: 'tick', now: t }) }, 500)
     return () => clearInterval(id)
   }, [s.phase])
-  return { ...s, dispatch, remainingMs: Math.max(0, s.endsAt - Date.now()), summary: blockSummary(s) }
+  return { ...s, dispatch, remainingMs: Math.max(0, s.endsAt - now), summary: blockSummary(s) }
 }
