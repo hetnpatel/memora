@@ -1,5 +1,5 @@
 import { db, type CardRow } from './db'
-import { renderCard, typeField } from './render'
+import { renderCard, safeDecode, typeField } from './render'
 
 const urls = new Map<string, string>()
 const NAMES = /(?:src=["']?([^"' >]+))|(?:\[sound:([^\]]+)\])/g
@@ -13,7 +13,7 @@ export async function loadCard(c: CardRow): Promise<CardView> {
   const [note, model] = await Promise.all([db.notes.get(c.nid), db.models.get(c.mid)])
   if (!note || !model) return { key: c.key, q: '<p>Card data missing</p>', a: '', css: '', tags: c.tags, isNew: !c.fsrs }
   const names = new Set<string>()
-  for (const fld of note.fields) for (const m of fld.matchAll(NAMES)) names.add(decodeURIComponent(m[1] ?? m[2]))
+  for (const fld of note.fields) for (const m of fld.matchAll(NAMES)) names.add(safeDecode(m[1] ?? m[2]))
   const missing = [...names].filter((n) => !urls.has(n))
   for (const row of await db.media.bulkGet(missing)) if (row) urls.set(row.name, URL.createObjectURL(row.blob))
   const url = (n: string) => urls.get(n)

@@ -2,7 +2,8 @@ import Dexie, { type Table } from 'dexie'
 import type { AnkiPackage, Model, Note } from './anki'
 
 export type Rating = 1 | 2 | 3 | 4
-export type CardRow = { key: string; nid: number; ord: number; mid: string; deck: string; tags: string[]; due: number; fsrs?: string; reps: number; lapses: number }
+/** due: -1 suspended, 0 new, otherwise next review time (ms). */
+export type CardRow = { key: string; nid: number; ord: number; mid: string; deck: string; tags: string[]; due: number; fsrs?: string; reps: number; lapses: number; suspended?: boolean; newPos: number }
 export type RevRow = { id: number; cardKey: string; rating: Rating; ts: number; ms: number; source: 'anki' | 'app'; synced: 0 | 1 }
 
 class StudyDB extends Dexie {
@@ -18,6 +19,8 @@ class StudyDB extends Dexie {
       notes: 'id', cards: 'key, nid, due, deck, *tags', models: 'id', media: 'name',
       revlog: 'id, cardKey, ts, synced', kv: 'k',
     })
+    this.version(2).stores({ cards: 'key, nid, due, deck, *tags, [due+newPos]' }).upgrade((tx) =>
+      tx.table('cards').toCollection().modify((c: CardRow) => { c.newPos ??= c.nid }))
   }
 }
 export const db = new StudyDB()
@@ -37,10 +40,10 @@ export async function importPackage(pkg: AnkiPackage, onProgress?: (p: number) =
   const cards: CardRow[] = pkg.cards.map((c) => {
     const key = cardKey(c.nid, c.ord), n = noteById.get(c.nid)
     const old = existing.get(key)
-    return { key, nid: c.nid, ord: c.ord, mid: n?.mid ?? '', deck: pkg.decks[c.did] ?? 'Default', tags: n?.tags ?? [], due: old?.due ?? 0, fsrs: old?.fsrs, reps: old?.reps ?? 0, lapses: old?.lapses ?? 0 }
+    return { key, nid: c.nid, ord: c.ord, mid: n?.mid ?? '', deck: pkg.decks[c.did] ?? 'Default', tags: n?.tags ?? [], due: c.suspended ? -1 : old?.due && old.due > 0 ? old.due : 0, fsrs: old?.fsrs, reps: old?.reps ?? 0, lapses: old?.lapses ?? 0, suspended: c.suspended, newPos: c.newPos ?? c.nid }
   })
   const revs: RevRow[] = pkg.revlog.filter((r) => keyByCid.has(r.cid)).map((r) => ({
-    id: r.id, cardKey: keyByCid.get(r.cid)!, rating: r.ease, ts: r.id, ms: r.time, source: 'anki', synced: 0,
+    id: r.id, cardKey: keyByCid.get(r.cid)!, rating: r.ease, ts: r.id, ms: r.time, source: 'anki', synced: 1, // each device imports the same deck, so this history is never uploaded
   }))
   const steps = Math.ceil(pkg.notes.length / BATCH) + Math.ceil(cards.length / BATCH) + Math.ceil(revs.length / BATCH) + 1
   let done = 0
@@ -49,8 +52,14 @@ export async function importPackage(pkg: AnkiPackage, onProgress?: (p: number) =
   await chunked(pkg.notes, (b) => db.notes.bulkPut(b), tick)
   await chunked(cards, (b) => db.cards.bulkPut(b), tick)
   await chunked(revs, (b) => db.revlog.bulkPut(b), tick)
-  for (const [name, blob] of pkg.media) await db.media.put({ name, blob })
+  let batch: { name: string; blob: Blob }[] = []
+  for await (const [name, blob] of pkg.media()) {
+    batch.push({ name, blob })
+    if (batch.length >= 50) { await db.media.bulkPut(batch); batch = [] }
+  }
+  if (batch.length) await db.media.bulkPut(batch)
   tick()
+  navigator.storage?.persist?.().catch(() => undefined)
   return { cards: cards.length, revs: revs.length }
 }
 

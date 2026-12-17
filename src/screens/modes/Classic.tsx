@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import type { ModeProps } from '../Review'
 import type { Rating } from '../../core/db'
+import CardFrame from '../../ui/CardFrame'
 
 const BTN: [Rating, string, string, string][] = [
-  [1, 'Again', 'var(--miss-b)', 'var(--text)'], [2, 'Hard', '#FFE0B0', '#5C3300'],
+  [1, 'Again', 'var(--miss-b)', 'var(--text)'], [2, 'Hard', 'var(--accent-soft)', 'var(--on-soft)'],
   [3, 'Good', 'var(--primary)', 'var(--on-primary)'], [4, 'Easy', 'var(--accent)', '#111'],
 ]
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
@@ -26,7 +27,7 @@ export default function Classic({ card, intervals, onGrade }: ModeProps) {
 
   return (
     <>
-      <section className="card cardhtml" style={{ flex: 1, borderRadius: 32, padding: 26, fontSize: 22, lineHeight: 1.45, overflow: 'auto' }} dangerouslySetInnerHTML={{ __html: flipped ? card.a : card.q }} />
+      <section className="card" style={{ flex: 1, borderRadius: 32, padding: 26, overflow: 'auto' }}><CardFrame html={flipped ? card.a : card.q} css={card.css} /></section>
       {card.typeAnswer !== undefined && (
         <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <span className="muted" style={{ fontSize: 14 }}>Type your answer</span>

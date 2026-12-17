@@ -3,6 +3,7 @@ import { it, expect, beforeEach } from 'vitest'
 import { db, importPackage } from './db'
 import { readAnkiPackage } from './anki'
 import { buildApkg } from './fixture'
+import { bumpNewToday, newDoneToday } from './stats'
 import { buildQueue, grade, previewIntervals, rebuildStates, stateFromLog, undoLast, fmtInterval } from './scheduler'
 
 beforeEach(async () => {
@@ -21,7 +22,8 @@ it('replays imported history into a scheduled card', async () => {
 
 it('queues due reviews first, then new cards up to the limit', async () => {
   const q = await buildQueue(new Date(2030, 0, 1), { newLimit: 1 })
-  expect(q.map((x) => x.key)).toEqual(['1:0', '2:0'])
+  expect(q.map((x) => x.key)).toEqual(['1:0', '2:1']) // new cards follow Anki's new position, suspended excluded
+  expect((await buildQueue(new Date(2030, 0, 1), { newLimit: 9 })).map((x) => x.key)).toEqual(['1:0', '2:1', '2:0'])
   expect((await buildQueue(new Date(2030, 0, 1), { newLimit: 5, tag: 'Step1' })).map((x) => x.key)).toEqual(['1:0'])
 })
 
@@ -32,7 +34,10 @@ it('grading a new card Good schedules it in the future and logs it', async () =>
   const log = await db.revlog.where('cardKey').equals('2:0').toArray()
   expect(log).toHaveLength(1)
   expect(log[0]).toMatchObject({ rating: 3, ms: 4000, source: 'app', synced: 0 })
+  expect(await newDoneToday(now)).toBe(0)
+  await bumpNewToday(now)
   await undoLast()
+  expect(await newDoneToday(now)).toBe(0) // undoing a first review gives the new card back
   expect((await db.cards.get('2:0'))!.fsrs).toBeUndefined()
   expect(await db.revlog.where('cardKey').equals('2:0').count()).toBe(0)
 })

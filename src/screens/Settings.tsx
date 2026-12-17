@@ -1,4 +1,6 @@
-import { go, type Mode, type Settings } from '../settings'
+import { go, type Mode, type Palette, type Settings } from '../settings'
+
+const PALETTES: [Palette, string, string][] = [['citrus', 'Citrus', '#FF9F1C'], ['sage', 'Sage', '#A8D5A2'], ['ocean', 'Ocean', '#6EC3DE']]
 import { IX } from '../ui/Icons'
 import SyncPanel from './SyncPanel'
 
@@ -22,6 +24,17 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
           <span>Dark mode</span>
           <input type="checkbox" checked={s.theme === 'dark'} onChange={(e) => update({ theme: e.target.checked ? 'dark' : 'light' })} style={{ width: 24, height: 24, accentColor: 'var(--accent)' }} />
         </label>
+        <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <legend style={{ padding: 0, marginBottom: 8 }}>Color palette</legend>
+          <div className="row">
+            {PALETTES.map(([id, label, hex]) => (
+              <label key={id} className="pill" style={{ flex: 1, justifyContent: 'center', cursor: 'pointer', background: s.palette === id ? 'var(--primary)' : 'var(--soft)', color: s.palette === id ? 'var(--on-primary)' : 'var(--text)' }}>
+                <input type="radio" name="palette" value={id} checked={s.palette === id} onChange={() => update({ palette: id })} style={{ position: 'absolute', opacity: 0, width: 1, height: 1 }} />
+                <span aria-hidden="true" style={{ width: 16, height: 16, borderRadius: '50%', background: hex }} />{label}
+              </label>
+            ))}
+          </div>
+        </fieldset>
         {num('Focus block (min)', s.focusMin, 5, 90, (n) => update({ focusMin: n }))}
         {num('Break (min)', s.breakMin, 1, 30, (n) => update({ breakMin: n }))}
         {num('New cards per day', s.newPerDay, 0, 500, (n) => update({ newPerDay: n }))}

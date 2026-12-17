@@ -5,16 +5,23 @@ import { buildApkg } from './fixture'
 describe.each([false, true])('readAnkiPackage (modern=%s)', (modern) => {
   it('reads notes, cards, history, models and media', async () => {
     const p = await readAnkiPackage(await buildApkg(modern))
-    expect(p.notes).toHaveLength(2)
+    expect(p.notes).toHaveLength(3)
     expect(p.notes[0].tags).toEqual(['Renal', 'Step1'])
-    expect(p.cards).toHaveLength(3)
-    expect(p.revlog).toHaveLength(2)
+    expect(p.cards).toHaveLength(4)
+    expect(p.cards.find((c) => c.id === 31)?.suspended).toBe(true)
+    expect(p.cards.find((c) => c.id === 22)?.newPos).toBe(2)
+    expect(p.cards.find((c) => c.id === 11)?.newPos).toBeUndefined()
+    expect(p.revlog.map((r) => r.cid)).toEqual([11, 11]) // card 22's history ended in a reset
     expect(p.models['200'].type).toBe(1)
     expect(p.models['100'].tmpls[0].afmt).toContain('{{Back}}')
     expect(p.models['100'].flds).toEqual(['Front', 'Back', 'Extra'])
     expect(p.decks['1']).toBe('Step 1::Renal')
-    expect(p.media.get('a.png')?.size).toBe(3)
-    expect(p.media.get('a.png')?.type).toBe('image/png')
+    const media: [string, Blob][] = []
+    for await (const m of p.media()) media.push(m)
+    expect(media).toHaveLength(1)
+    expect(media[0][0]).toBe('a.png')
+    expect(media[0][1].size).toBe(3)
+    expect(media[0][1].type).toBe('image/png')
   })
 })
 

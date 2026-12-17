@@ -7,9 +7,11 @@ import { buildApkg } from './fixture'
 it('imports once, maps history to card keys, and is idempotent', async () => {
   const pkg = await readAnkiPackage(await buildApkg())
   const r1 = await importPackage(pkg)
-  expect(r1).toEqual({ cards: 3, revs: 2 })
+  expect(r1).toEqual({ cards: 4, revs: 2 })
   await importPackage(pkg)
-  expect(await db.cards.count()).toBe(3)
+  expect(await db.cards.count()).toBe(4)
+  expect((await db.cards.get('3:0'))?.due).toBe(-1) // suspended never queues
+  expect((await db.revlog.toArray()).every((r) => r.synced === 1)).toBe(true) // imported history is not uploaded
   expect(await db.revlog.count()).toBe(2)
   const revs = await db.revlog.where('cardKey').equals('1:0').toArray()
   expect(revs.map((r) => r.rating)).toEqual([3, 3])

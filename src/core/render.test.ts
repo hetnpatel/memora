@@ -34,3 +34,8 @@ it('extracts just the answer part of the back side', () => {
   expect(answerOnly('Q', 'Q<hr>A')).toBe('A')
   expect(answerOnly('Na+ [...]', 'Na+ <b>x</b>')).toBe('Na+ <b>x</b>')
 })
+
+it('survives media names that are not valid URI escapes', () => {
+  const n: Note = { id: 3, mid: 'b', fields: ['<img src="50%.png">', '', ''], tags: [] }
+  expect(renderCard(basic, n, 0, 'q', (x) => (x === '50%.png' ? 'blob:p' : undefined))).toContain('src="blob:p"')
+})

@@ -3,6 +3,7 @@ import type { ModeProps } from '../Review'
 import { canListen, listen, speak, stopListening, stopSpeech } from '../../core/speech'
 import { answerOnly as split, stripHtml } from '../../core/render'
 import { IMic } from '../../ui/Icons'
+import CardFrame from '../../ui/CardFrame'
 
 const CMDS: [string, string][] = [['again', 'Missed'], ['good', 'Got it'], ['repeat', 'Re-read'], ['skip', 'Later']]
 
@@ -40,11 +41,11 @@ export default function Audio({ card, onGrade, timer }: ModeProps) {
       <div className="row" style={{ alignItems: 'stretch' }}>
         <section className="card" style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 10, minHeight: 230 }}>
           <span className="muted" style={{ fontSize: 12, letterSpacing: '.06em' }}>{flipped ? 'ANSWER' : 'NOW READING'}</span>
-          <div className="cardhtml" style={{ fontSize: 21, lineHeight: 1.3 }} dangerouslySetInnerHTML={{ __html: flipped ? answerOnly(card.a) : card.q }} />
+          <CardFrame html={flipped ? answerOnly(card.a) : card.q} css={card.css} fontSize={21} />
           <span className="muted" style={{ marginTop: 'auto', fontSize: 13 }}>{card.tags.slice(0, 2).join(' · ')}</span>
         </section>
         <div style={{ width: 92, background: 'var(--soft)', borderRadius: 46, padding: 8, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
-          <div style={{ height: '72%', borderRadius: 40, background: 'linear-gradient(#FFB347,#F26B1D)', color: '#111', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+          <div style={{ height: '72%', borderRadius: 40, background: 'var(--accent)', color: '#111', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
             <span style={{ fontSize: 20, fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>{timer}</span><span style={{ fontSize: 11 }}>focus</span>
           </div>
         </div>
@@ -64,7 +65,7 @@ export default function Audio({ card, onGrade, timer }: ModeProps) {
           <button key={say} className="card row" style={{ justifyContent: 'space-between', padding: '14px 16px', borderRadius: 24 }}
             onClick={() => { stopSpeech(); stopListening(); act(say, flipped ? 'a' : 'q') }}>
             <span style={{ fontSize: 16 }}>“{say}”</span>
-            <span className="pill" style={{ padding: '5px 10px', fontSize: 12, background: say === 'good' ? 'var(--primary)' : say === 'repeat' ? '#FFE0B0' : 'var(--soft)', color: say === 'good' ? 'var(--on-primary)' : say === 'repeat' ? '#5C3300' : 'var(--text)' }}>{does}</span>
+            <span className="pill" style={{ padding: '5px 10px', fontSize: 12, background: say === 'good' ? 'var(--primary)' : say === 'repeat' ? 'var(--accent-soft)' : 'var(--soft)', color: say === 'good' ? 'var(--on-primary)' : say === 'repeat' ? 'var(--on-soft)' : 'var(--text)' }}>{does}</span>
           </button>
         ))}
       </div>

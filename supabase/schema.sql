@@ -7,9 +7,10 @@ create table if not exists public.revlog (
   ts bigint not null,
   ms integer not null default 0,
   source text not null default 'app',
+  seq bigint generated always as identity,
   primary key (user_id, id)
 );
-create index if not exists revlog_user_ts on public.revlog (user_id, ts);
+create index if not exists revlog_user_seq on public.revlog (user_id, seq);
 alter table public.revlog enable row level security;
 create policy "own rows" on public.revlog for all
   using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);

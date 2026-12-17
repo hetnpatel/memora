@@ -7,6 +7,7 @@ import { bumpNewToday, todayStats } from '../core/stats'
 import { stopListening, stopSpeech } from '../core/speech'
 import { db } from '../core/db'
 import { go, type Mode, type Settings } from '../settings'
+import { unsyncReview } from '../core/sync'
 import { IClock, IUndo, IX } from '../ui/Icons'
 import Glance from './modes/Glance'
 import Classic from './modes/Classic'
@@ -23,6 +24,7 @@ export default function Review({ settings, q }: { settings: Settings; q: URLSear
   const [card, setCard] = useState<CardView>()
   const [intervals, setIntervals] = useState<Record<Rating, string>>()
   const shownAt = useRef(Date.now())
+  const busy = useRef(false)
 
   const refill = useCallback(async () => {
     const s = await todayStats(settings.newPerDay)
@@ -42,18 +44,24 @@ export default function Review({ settings, q }: { settings: Settings; q: URLSear
 
   const onGrade = useCallback(async (r: Rating) => {
     const c = queue?.[0]
-    if (!c || !card) return
-    const ms = Math.min(Date.now() - shownAt.current, 120_000)
-    const { due } = await grade(c.key, r, ms)
-    if (card.isNew) await bumpNewToday()
-    pomo.dispatch({ type: 'record', rating: r, ms, tags: card.tags })
-    const again = due - Date.now() < 10 * 60_000 ? [{ ...c, due }] : []
-    setQueue((old) => [...(old ?? []).slice(1), ...again])
+    if (!c || !card || busy.current || card.key !== c.key) return
+    busy.current = true
+    try {
+      const ms = Math.min(Date.now() - shownAt.current, 120_000)
+      const { due } = await grade(c.key, r, ms)
+      if (card.isNew) await bumpNewToday()
+      navigator.vibrate?.(8)
+      pomo.dispatch({ type: 'record', rating: r, ms, tags: card.tags })
+      const fresh = due - Date.now() < 10 * 60_000 ? await db.cards.get(c.key) : undefined
+      setQueue((old) => [...(old ?? []).slice(1), ...(fresh ? [fresh] : [])])
+    } finally { busy.current = false }
   }, [queue, card, pomo])
 
   const onUndo = async () => {
-    const key = await undoLast()
-    if (!key) return
+    const last = await undoLast()
+    if (!last) return
+    if (last.synced) unsyncReview(last.id).catch(() => undefined)
+    const key = last.cardKey
     const row = await db.cards.get(key)
     if (row) setQueue((old) => [row, ...(old ?? []).filter((x) => x.key !== key)])
   }

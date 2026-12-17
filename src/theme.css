@@ -1,10 +1,12 @@
 :root {
   --bg: #E9EAEC; --card: #FFFFFF; --soft: #F1F1F3; --text: #111; --muted: #6B6F76;
   --line: #D6D8DC; --accent: #FF9F1C; --on-accent: #111; --primary: #111; --on-primary: #fff;
-  --miss-a: #B9BCC2; --miss-b: #E4E5E8;
+  --miss-a: #B9BCC2; --miss-b: #E4E5E8; --accent-soft: #FFE0B0; --on-soft: #5C3300;
   color-scheme: light;
 }
-[data-theme='dark'] {
+[data-palette='sage'] { --bg: #ECEEE8; --accent: #A8D5A2; --accent-soft: #DCEFD8; --on-soft: #1F3A22; }
+[data-palette='ocean'] { --bg: #E8EEF2; --accent: #6EC3DE; --accent-soft: #CFEAF3; --on-soft: #0F2530; }
+[data-theme='dark'], [data-theme='dark'][data-palette] {
   --bg: #0E1116; --card: #171B22; --soft: #1C2129; --text: #E8EAF0; --muted: #9AA3B2;
   --line: #262C36; --primary: #E8EAF0; --on-primary: #0E1116; --miss-a: #3A4250; --miss-b: #1C2129;
   color-scheme: dark;
@@ -20,7 +22,7 @@ body { background: var(--bg); color: var(--text); font-family: Inter, system-ui,
 button, input, select { font: inherit; color: inherit; }
 button { cursor: pointer; border: 0; }
 a { color: inherit; }
-.hatch { background: repeating-linear-gradient(135deg, var(--accent) 0 3px, #FFE0B0 3px 9px); }
+.hatch { background: repeating-linear-gradient(135deg, var(--accent) 0 3px, var(--accent-soft) 3px 9px); }
 .hatchg { background: repeating-linear-gradient(135deg, var(--miss-a) 0 3px, var(--miss-b) 3px 9px); }
 .page { max-width: 1100px; margin: 0 auto; padding: 20px 18px 28px; min-height: 100%; display: flex; flex-direction: column; gap: 14px; }
 .card { background: var(--card); border-radius: 28px; padding: 20px; }

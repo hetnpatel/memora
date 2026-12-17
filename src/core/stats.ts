@@ -15,7 +15,7 @@ export async function todayStats(newPerDay: number, now = new Date()) {
   const start = new Date(now); start.setHours(0, 0, 0, 0)
   const end = new Date(start); end.setDate(end.getDate() + 1)
   const [due, newAvail, doneToday, recent, newDone] = await Promise.all([
-    db.cards.where('due').between(1, end.getTime(), true, false).count(),
+    db.cards.where('due').between(1, now.getTime(), true, true).count(),
     db.cards.where('due').equals(0).count(),
     db.revlog.where('ts').aboveOrEqual(start.getTime()).count(),
     db.revlog.where('ts').above(now.getTime() - 400 * 86_400_000).toArray(),

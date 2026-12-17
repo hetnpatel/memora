@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ModeProps } from '../Review'
 import { IUp } from '../../ui/Icons'
 import { answerOnly } from '../../core/render'
+import CardFrame from '../../ui/CardFrame'
 
 /** Tap the card to flip; swipe left = missed, right = got it; long-press Got it = easy. */
 export default function Glance({ card, onGrade }: ModeProps) {
@@ -44,15 +45,15 @@ export default function Glance({ card, onGrade }: ModeProps) {
             <span className="pill" style={{ background: 'rgba(255,255,255,.45)', padding: '8px 14px', fontSize: 14 }}>{card.tags.slice(0, 2).join(' · ') || 'Card'}</span>
             <span className="pill" style={{ background: '#fff', color: '#111', width: 48, height: 48, justifyContent: 'center', padding: 0 }} aria-hidden="true"><IUp /></span>
           </div>
-          <div className="cardhtml" style={{ marginTop: 'auto', fontSize: flipped ? 22 : 30, lineHeight: 1.25, letterSpacing: '-.01em' }} dangerouslySetInnerHTML={{ __html: card.q }} />
+          <div style={{ marginTop: 'auto' }}><CardFrame html={card.q} css={card.css} fontSize={flipped ? 22 : 30} onAccent /></div>
         </div>
         {flipped && (
-          <div className="card cardhtml" style={{ borderRadius: 36, padding: 24, fontSize: 22, lineHeight: 1.35, flex: 1, overflow: 'auto' }} dangerouslySetInnerHTML={{ __html: answerOnly(card.q, card.a) }} />
+          <div className="card" style={{ borderRadius: 36, padding: 24, flex: 1, overflow: 'auto' }}><CardFrame html={answerOnly(card.q, card.a)} css={card.css} /></div>
         )}
       </section>
       <p className="muted" style={{ margin: 0, textAlign: 'center', fontSize: 14 }}>{flipped ? 'Swipe or tap to grade · long-press Got it for Easy' : 'Tap the card to flip'}</p>
       <div className="grid2">
-        <button className="btn hatchg" style={{ minHeight: 76, color: '#111' }} disabled={!flipped} onClick={() => onGrade(1)}>← Missed</button>
+        <button className="btn hatchg" style={{ minHeight: 76, color: 'var(--text)' }} disabled={!flipped} onClick={() => onGrade(1)}>← Missed</button>
         <button className="btn btn-primary" style={{ minHeight: 76 }} disabled={!flipped}
           onPointerDown={() => { press.current = window.setTimeout(() => { press.current = -1; onGrade(4) }, 550) }}
           onPointerUp={() => { if (press.current !== -1) { clearTimeout(press.current); onGrade(3) } }}

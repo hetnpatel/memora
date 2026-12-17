@@ -1,5 +1,8 @@
 import type { Model, Note } from './anki'
 
+/** decodeURIComponent that leaves names like '50%.png' alone instead of throwing. */
+export const safeDecode = (s: string) => { try { return decodeURIComponent(s) } catch { return s } }
+
 const CLOZE = /\{\{c(\d+)::([\s\S]*?)(?:::([\s\S]*?))?\}\}/g
 
 function cloze(text: string, ord: number, side: 'q' | 'a'): string {
@@ -30,7 +33,7 @@ function fill(tpl: string, f: Record<string, string>, ord: number, side: 'q' | '
 function media(html: string, url: (n: string) => string | undefined): string {
   html = html.replace(/<img([^>]*?)src=["']?([^"' >]+)["']?([^>]*)>/gi, (m, a, src, b) => {
     if (/^(https?:|data:|blob:)/.test(src)) return m
-    const u = url(decodeURIComponent(src))
+    const u = url(safeDecode(src))
     return u ? `<img${a}src="${u}"${b}>` : `<span class="missing-media">${src}</span>`
   })
   return html.replace(/\[sound:([^\]]+)\]/g, (_, n) => {
