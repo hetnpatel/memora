@@ -7,6 +7,13 @@ export default function Import() {
   const [msg, setMsg] = useState<string>()
   const [err, setErr] = useState<string>()
 
+  async function sample() {
+    try {
+      const { base64 } = await (await fetch('sample.json')).json()
+      onFile(new File([Uint8Array.from(atob(base64), (c) => c.charCodeAt(0))], 'sample.apkg'))
+    } catch { setErr('Couldn’t load the sample deck.') }
+  }
+
   async function onFile(f?: File) {
     if (!f) return
     setErr(undefined); setMsg(undefined); setP(0)
@@ -37,6 +44,7 @@ export default function Import() {
         <span className="muted" style={{ fontSize: 14 }}>.apkg or .colpkg · cards, images, tags and review history</span>
         <input type="file" accept=".apkg,.colpkg" style={{ position: 'absolute', opacity: 0, width: 1, height: 1 }} onChange={(e) => onFile(e.target.files?.[0])} />
       </label>
+      <button className="btn btn-soft" onClick={sample}>Try the sample deck (20 Step 1 cards)</button>
       {p !== undefined && (
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ height: 12, borderRadius: 6, background: 'var(--soft)' }}>
