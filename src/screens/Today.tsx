@@ -27,56 +27,61 @@ export default function Today({ settings, update }: { settings: Settings; update
   const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return { label: d.toLocaleDateString(undefined, { weekday: 'narrow' }), on: studied(6 - i), today: i === 6 } })
 
   return (
-    <main className="page" style={{ paddingBottom: 110 }}>
-      <header className="row" style={{ justifyContent: 'space-between' }}>
-        <div>
-          <p className="muted" style={{ margin: 0, fontSize: 14 }}>{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</p>
-          <h1 style={{ margin: '2px 0 0', fontSize: 28, fontWeight: 400, letterSpacing: '-.02em', whiteSpace: 'nowrap' }}>{hello}</h1>
-        </div>
+    <main className="page home">
+      <header>
+        <p className="muted" style={{ margin: 0, fontSize: 15 }}>{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+        <h1 style={{ margin: '4px 0 0', fontSize: 34, fontWeight: 400, letterSpacing: '-.025em', whiteSpace: 'nowrap' }}>{hello}</h1>
       </header>
 
       {s && s.total === 0 ? (
-        <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <h2 style={{ margin: 0, fontWeight: 500 }}>Bring in your first deck</h2>
+        <section className="card home-hero" style={{ justifyContent: 'center', gap: 14 }}>
+          <h2 style={{ margin: 0, fontSize: 26, fontWeight: 400 }}>Bring in your first deck</h2>
           <p className="muted" style={{ margin: 0 }}>Import an Anki .apkg or .colpkg file (AnKing works). Your review history comes along if the file has it.</p>
           <button className="btn btn-primary" onClick={() => go('/import')}><IPlus /> Import a deck</button>
         </section>
       ) : (
-        <div className="today-grid">
-          <section style={{ background: 'var(--accent)', color: 'var(--on-accent)', borderRadius: 32, padding: 22, display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <>
+          <section className="home-hero" style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}>
             <div className="row" style={{ justifyContent: 'space-between' }}>
               <span className="pill" style={{ background: 'rgba(255,255,255,.45)', padding: '8px 14px', fontSize: 14 }}>{days !== undefined ? `Exam in ${days} days` : 'Study streak'}</span>
               <button className="pill" style={{ background: '#fff', color: '#111', width: 48, height: 48, justifyContent: 'center', padding: 0 }} aria-label="Start a focus block" onClick={() => start(settings.focusMin)}><IUp /></button>
             </div>
-            <div className="row" style={{ alignItems: 'flex-end', gap: 14 }}>
-              <span className="big" style={{ fontSize: 88 }}>{s?.streak ?? 0}</span>
-              <span style={{ fontSize: 18, paddingBottom: 12 }}>days in a row</span>
+            <div>
+              <span className="big" style={{ fontSize: 'clamp(104px, 34vw, 168px)', display: 'block', marginLeft: -6 }}>{s?.streak ?? 0}</span>
+              <span style={{ fontSize: 20 }}>{(s?.streak ?? 0) === 1 ? 'day in a row' : 'days in a row'}</span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0,1fr))', gap: 6 }}>
-              {week.map((d, i) => <span key={i} aria-label={`${d.label}${d.on ? ' studied' : ''}`} style={{ height: 36, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 500, background: d.today && !d.on ? '#111' : d.on ? '#fff' : 'rgba(255,255,255,.35)', color: d.today && !d.on ? 'var(--accent)' : '#111' }}>{d.on ? '✓' : d.label}</span>)}
+              {week.map((d, i) => <span key={i} aria-label={`${d.label}${d.on ? ' studied' : ''}`} style={{ height: 38, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 500, background: d.today && !d.on ? '#111' : d.on ? '#fff' : 'rgba(255,255,255,.35)', color: d.today && !d.on ? 'var(--accent)' : '#111' }}>{d.on ? '✓' : d.label}</span>)}
             </div>
           </section>
 
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-
-          {s && (s.due + s.newLeft > 0) && (
-            <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 16 }}>
-              <div className="row" style={{ justifyContent: 'space-between' }}><span style={{ fontWeight: 500 }}>Today's plan</span><span className="muted">~{s.minutes} min · {s.blocks} {s.blocks === 1 ? 'block' : 'blocks'}</span></div>
-              <div className="muted" style={{ fontSize: 14 }}>{s.due} {s.due === 1 ? 'review' : 'reviews'} due · {s.newLeft} new</div>
+          {s && (
+            <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 20 }}>
+              <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
+                <span style={{ fontWeight: 500, fontSize: 17 }}>Today's plan</span>
+                <span className="muted">{s.due + s.newLeft ? `~${s.minutes} min` : 'All caught up'}</span>
+              </div>
+              {s.due + s.newLeft > 0 && (
+                <div aria-hidden="true" style={{ display: 'flex', gap: 6 }}>
+                  {Array.from({ length: Math.min(s.blocks, 8) }, (_, i) => <span key={i} className={i === 0 ? 'hatch' : ''} style={{ flex: 1, height: 8, borderRadius: 4, background: i ? 'var(--soft)' : undefined }} />)}
+                </div>
+              )}
+              <div className="row muted" style={{ justifyContent: 'space-between', fontSize: 14 }}>
+                <span>{s.due} {s.due === 1 ? 'review' : 'reviews'} due · {s.newLeft} new</span>
+                <span>{s.blocks} {s.blocks === 1 ? 'block' : 'blocks'}</span>
+              </div>
               {p?.daysLeft !== undefined && (p.behind
                 ? <span style={{ fontSize: 14, color: 'var(--on-soft)', background: 'var(--accent-soft)', borderRadius: 12, padding: '8px 10px' }}>Behind: new cards finish {fmt(p.finish)}. You need {p.neededPerDay} a day to finish before the exam.</span>
                 : <span className="muted" style={{ fontSize: 14 }}>On pace: new cards finish {fmt(p.finish)}</span>)}
             </section>
           )}
           {p?.daysLeft !== undefined && p.daysLeft <= 14 && (
-            <button className="btn btn-accent" style={{ minHeight: 60 }} onClick={async () => startDrill(await cramKeys(new Date()), 'Cram')}>Cram mode: your 200 weakest cards</button>
+            <button className="btn btn-accent" style={{ minHeight: 56 }} onClick={async () => startDrill(await cramKeys(new Date()), 'Cram')}>Cram mode: your 200 weakest cards</button>
           )}
-          <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <button className="btn btn-primary" style={{ minHeight: 68 }} onClick={() => start(settings.focusMin)}>Start {settings.focusMin}-min focus block</button>
-          </section>
-
+          <div className="home-cta">
+            <button className="btn btn-primary" style={{ flex: 1, minHeight: 62 }} onClick={() => start(settings.focusMin)}>Start {settings.focusMin}-min focus block</button>
           </div>
-        </div>
+        </>
       )}
       <MoreMenu settings={settings} update={update} />
     </main>

@@ -69,3 +69,10 @@ a { color: inherit; }
 .more-modes button.on { background: var(--primary); color: var(--on-primary); }
 @keyframes pop { from { opacity: 0; transform: translateY(12px) scale(.9); } to { opacity: 1; transform: none; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+
+/* Home: fills the screen; hero stretches, focus button shares the bottom row with the + button */
+.page.home { min-height: 100dvh; max-width: 640px; gap: 16px; padding-bottom: max(22px, env(safe-area-inset-bottom)) !important; }
+.home-hero { flex: 1 1 auto; min-height: 300px; border-radius: 34px; padding: 22px; display: flex; flex-direction: column; justify-content: space-between; gap: 16px; }
+.home-cta { display: flex; align-items: center; padding-right: 74px; }
+@media (min-width: 900px) { .page.home { padding-top: 48px !important; } .home-hero { max-height: 560px; } }
+@media (min-width: 680px) { .home .fab, .home .more-panel { right: calc(50vw - 320px + 18px); } }
