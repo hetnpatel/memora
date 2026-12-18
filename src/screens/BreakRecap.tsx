@@ -1,9 +1,13 @@
 import type { usePomodoro } from '../core/pomodoro'
 import { go } from '../settings'
+import { breakPrompt } from '../core/adaptive'
+import type { Ambient } from '../core/ambient'
+
+const SOUNDS: [Ambient, string][] = [['off', 'Off'], ['brown', 'Brown noise'], ['rain', 'Rain']]
 
 type Pomo = ReturnType<typeof usePomodoro>
 
-export default function BreakRecap({ pomo, short, timer, onNext, left = 0, onFinish }: { pomo: Pomo; short: boolean; timer: string; onNext: () => void; left?: number; onFinish?: () => void }) {
+export default function BreakRecap({ pomo, short, timer, onNext, left = 0, onFinish, ambient, setAmbient }: { pomo: Pomo; short: boolean; timer: string; onNext: () => void; left?: number; onFinish?: () => void; ambient: Ambient; setAmbient: (a: Ambient) => void }) {
   const s = pomo.summary
   const onBreak = pomo.phase === 'break' && !short
   return (
@@ -26,9 +30,12 @@ export default function BreakRecap({ pomo, short, timer, onNext, left = 0, onFin
           <div className="orb" style={{ width: 150, height: 150, borderRadius: '50%', background: 'radial-gradient(circle, var(--accent), transparent 70%)', display: 'flex', alignItems: 'center', justifyContent: 'center', animation: 'breathe 5s ease-in-out infinite alternate' }}>
             <span style={{ fontWeight: 500 }}>Breathe</span>
           </div>
-          <p className="muted" style={{ margin: 0, textAlign: 'center' }}>In 4 · hold 4 · out 6<br />Then stand up and stretch.</p>
+          <p className="muted" style={{ margin: 0, textAlign: 'center' }}>{breakPrompt(pomo.block)}</p>
         </section>
       )}
+      <div className="row" role="radiogroup" aria-label="Focus sound for the next block" style={{ justifyContent: 'center', gap: 6 }}>
+        {SOUNDS.map(([id, label]) => <button key={id} role="radio" aria-checked={ambient === id} className="pill" onClick={() => setAmbient(id)} style={{ background: ambient === id ? 'var(--primary)' : 'var(--card)', color: ambient === id ? 'var(--on-primary)' : 'var(--text)', padding: '9px 14px' }}>{label}</button>)}
+      </div>
       {left > 0 && onFinish && <button className="btn btn-accent" onClick={onFinish}>Finish the last {left} {left === 1 ? 'card' : 'cards'}</button>}
       <div className="row">
         <button className="btn btn-primary" style={{ flex: 1, minHeight: 64 }} onClick={onNext}>{onBreak ? `Next block in ${timer}` : short ? 'Keep going' : 'Start next block'}</button>

@@ -19,7 +19,7 @@ export default function App() {
     addEventListener('online', on); addEventListener('memora:session-end', on)
     return () => { removeEventListener('online', on); removeEventListener('memora:session-end', on) }
   }, [])
-  if (path === '/review') return <Review settings={settings} q={q} />
+  if (path === '/review') return <Review settings={settings} q={q} update={update} />
   if (path === '/import') return <Suspense fallback={<p className="page muted">Loading…</p>}><Import /></Suspense>
   if (path === '/insights') return <Suspense fallback={<p className="page muted">Loading…</p>}><Insights settings={settings} /></Suspense>
   if (path === '/browse') return <Suspense fallback={<p className="page muted">Loading…</p>}><Browse /></Suspense>

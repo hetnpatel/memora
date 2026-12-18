@@ -14,10 +14,12 @@ import Glance from './modes/Glance'
 import Classic from './modes/Classic'
 import Audio from './modes/Audio'
 import BreakRecap from './BreakRecap'
+import { playAmbient, stopAmbient } from '../core/ambient'
+import { shouldSuggestBreak } from '../core/adaptive'
 
 export type ModeProps = { card: CardView; intervals?: Record<Rating, string>; onGrade: (r: Rating) => void; timer: string; left: number }
 
-export default function Review({ settings, q }: { settings: Settings; q: URLSearchParams }) {
+export default function Review({ settings, q, update }: { settings: Settings; q: URLSearchParams; update: (p: Partial<Settings>) => void }) {
   const mode = (q.get('mode') as Mode) || settings.mode
   const min = Number(q.get('min')) || settings.focusMin
   const pomo = usePomodoro({ focusMin: min, breakMin: min >= settings.focusMin ? settings.breakMin : 0 })
@@ -29,7 +31,12 @@ export default function Review({ settings, q }: { settings: Settings; q: URLSear
   // Smart ending: when time runs out mid-card, finish that card; optionally finish the last few.
   const [graceDone, setGraceDone] = useState(false)
   const [overtime, setOvertime] = useState(false)
-  useEffect(() => { if (pomo.phase === 'focus') { setGraceDone(false); setOvertime(false) } }, [pomo.phase])
+  useEffect(() => { if (pomo.phase === 'focus') { setGraceDone(false); setOvertime(false); setRatings([]); setDismissed(false) } }, [pomo.phase, pomo.block])
+  // Ambient sound plays during focus blocks only.
+  useEffect(() => { if (pomo.phase === 'focus') playAmbient(settings.ambient); else stopAmbient(); return () => stopAmbient() }, [pomo.phase, settings.ambient])
+  // Adaptive blocks: suggest an early break when accuracy dips late in a block.
+  const [ratings, setRatings] = useState<number[]>([])
+  const [dismissed, setDismissed] = useState(false)
 
   const refill = useCallback(async () => {
     if (q.get('drill')) { setQueue(((await db.cards.bulkGet(drillKeys())).filter(Boolean) as CardRow[]).filter((c) => c.due !== -1)); return }
@@ -58,6 +65,7 @@ export default function Review({ settings, q }: { settings: Settings; q: URLSear
       if (card.isNew) await bumpNewToday()
       navigator.vibrate?.(8)
       pomo.dispatch({ type: 'record', rating: r, ms, tags: card.tags })
+      setRatings((x) => [...x, r])
       const fresh = due - Date.now() < 10 * 60_000 ? await db.cards.get(c.key) : undefined
       setQueue((old) => [...(old ?? []).slice(1), ...(fresh ? [fresh] : [])])
       if (pomo.phase !== 'focus') setGraceDone(true)
@@ -80,13 +88,19 @@ export default function Review({ settings, q }: { settings: Settings; q: URLSear
   const left = queue?.length ?? 0
   const finishing = pomo.phase !== 'focus' && !!card && left > 0 && !graceDone
   if (pomo.phase !== 'focus' && pomo.endsAt && !finishing && !(overtime && left > 0)) {
-    return <BreakRecap pomo={pomo} short={min < settings.focusMin} timer={timer} left={left <= 5 ? left : 0} onFinish={() => setOvertime(true)} onNext={() => pomo.dispatch({ type: pomo.phase === 'break' ? 'skip' : 'start', now: Date.now() })} />
+    return <BreakRecap ambient={settings.ambient} setAmbient={(a) => update({ ambient: a })} pomo={pomo} short={min < settings.focusMin} timer={timer} left={left <= 5 ? left : 0} onFinish={() => setOvertime(true)} onNext={() => pomo.dispatch({ type: pomo.phase === 'break' ? 'skip' : 'start', now: Date.now() })} />
   }
 
   const Body = mode === 'audio' ? Audio : mode === 'classic' ? Classic : Glance
   return (
     <main className="page" style={{ maxWidth: 720, height: '100%', position: 'relative' }}>
       {pomo.phase === 'focus' && <div className="ambience" aria-hidden="true" />}
+      {pomo.phase === 'focus' && !dismissed && shouldSuggestBreak(ratings, min * 60_000 - pomo.remainingMs) && (
+        <div className="card row" role="status" style={{ padding: '10px 12px', gap: 8, justifyContent: 'space-between', background: 'var(--accent-soft)', color: 'var(--on-soft)' }}>
+          <span style={{ fontSize: 14 }}>Accuracy is dipping. Take your break early?</span>
+          <span className="row" style={{ gap: 6 }}><button className="pill" style={{ background: 'var(--primary)', color: 'var(--on-primary)', padding: '8px 12px' }} onClick={() => pomo.dispatch({ type: 'skip', now: Date.now() })}>Break now</button><button className="pill" style={{ background: 'transparent', padding: '8px 10px' }} onClick={() => setDismissed(true)}>Not yet</button></span>
+        </div>
+      )}
       {pomo.phase !== 'focus' && <p className="pill" role="status" style={{ alignSelf: 'center', margin: 0, background: 'var(--accent-soft)', color: 'var(--on-soft)', fontSize: 14 }}>{overtime ? `Finishing the last ${left}` : 'Time’s up. Finish this card, then take your break.'}</p>}
       <header className="row" style={{ justifyContent: 'space-between' }}>
         <button className="pill btn-soft" aria-label="End session" onClick={() => go('/')}><IX /></button>

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import type { ModeProps } from '../Review'
 import type { Rating } from '../../core/db'
 import CardFrame from '../../ui/CardFrame'
+import ScribblePad from '../../ui/ScribblePad'
 
 const BTN: [Rating, string, string, string][] = [
   [1, 'Again', 'var(--miss-b)', 'var(--text)'], [2, 'Hard', 'var(--accent-soft)', 'var(--on-soft)'],
@@ -13,6 +14,7 @@ const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 export default function Classic({ card, intervals, onGrade }: ModeProps) {
   const [flipped, setFlipped] = useState(false)
   const [typed, setTyped] = useState('')
+  const [scribble, setScribble] = useState(() => matchMedia('(any-pointer: coarse) and (min-width: 700px)').matches)
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement).tagName === 'INPUT' && e.key !== 'Enter') return
@@ -45,7 +47,13 @@ export default function Classic({ card, intervals, onGrade }: ModeProps) {
           ))}
         </div>
       ) : (
-        <button className="btn btn-primary" style={{ minHeight: 68 }} onClick={() => setFlipped(true)}>Show answer</button>
+        <>
+          {scribble && <ScribblePad />}
+          <div className="row">
+            <button className="btn btn-soft" style={{ minHeight: 68 }} aria-pressed={scribble} onClick={() => setScribble(!scribble)}>{scribble ? 'Hide pad' : 'Scribble'}</button>
+            <button className="btn btn-primary" style={{ minHeight: 68, flex: 1 }} onClick={() => setFlipped(true)}>Show answer</button>
+          </div>
+        </>
       )}
     </>
   )

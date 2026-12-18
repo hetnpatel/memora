@@ -14,3 +14,43 @@ create index if not exists revlog_user_seq on public.revlog (user_id, seq);
 alter table public.revlog enable row level security;
 create policy "own rows" on public.revlog for all
   using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+
+-- Study buddies: share your streak with friends who add your code (and you add theirs).
+create table if not exists public.profiles (
+  user_id uuid primary key default auth.uid() references auth.users on delete cascade,
+  handle text not null check (char_length(handle) between 1 and 40),
+  code text not null unique,
+  streak integer not null default 0,
+  studied_on date,
+  updated_at timestamptz not null default now()
+);
+create table if not exists public.buddies (
+  user_id uuid not null default auth.uid() references auth.users on delete cascade,
+  buddy_id uuid not null references auth.users on delete cascade,
+  primary key (user_id, buddy_id)
+);
+alter table public.profiles enable row level security;
+alter table public.buddies enable row level security;
+
+-- True when you and `other` have each added the other's code.
+create or replace function public.is_mutual_buddy(other uuid) returns boolean
+language sql security definer stable set search_path = public as $$
+  select exists (select 1 from buddies a join buddies b on a.user_id = b.buddy_id and a.buddy_id = b.user_id
+                 where a.user_id = (select auth.uid()) and a.buddy_id = other)
+$$;
+-- Adds a buddy by code without exposing anyone else's profile.
+create or replace function public.add_buddy(friend_code text) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare friend uuid;
+begin
+  select user_id into friend from profiles where code = upper(trim(friend_code)) and user_id <> (select auth.uid());
+  if friend is null then return false; end if;
+  insert into buddies (user_id, buddy_id) values ((select auth.uid()), friend) on conflict do nothing;
+  return true;
+end $$;
+
+create policy "own profile" on public.profiles for all
+  using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+create policy "mutual buddies can read" on public.profiles for select using (public.is_mutual_buddy(user_id));
+create policy "own buddy list" on public.buddies for all
+  using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);

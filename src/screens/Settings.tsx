@@ -5,6 +5,7 @@ import { IX } from '../ui/Icons'
 import SyncPanel from './SyncPanel'
 import FsrsPanel from './FsrsPanel'
 import ReminderPanel from './ReminderPanel'
+import BuddiesPanel from './BuddiesPanel'
 
 const num = (label: string, value: number, min: number, max: number, set: (n: number) => void) => (
   <label className="row" style={{ justifyContent: 'space-between' }}>
@@ -47,6 +48,12 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
           </select>
         </label>
         <label className="row" style={{ justifyContent: 'space-between' }}>
+          <span>Focus sound</span>
+          <select value={s.ambient} onChange={(e) => update({ ambient: e.target.value as Settings['ambient'] })} style={{ padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--soft)' }}>
+            <option value="off">Off</option><option value="brown">Brown noise</option><option value="rain">Rain</option>
+          </select>
+        </label>
+        <label className="row" style={{ justifyContent: 'space-between' }}>
           <span>Exam date</span>
           <input type="date" value={s.examDate} onChange={(e) => update({ examDate: e.target.value })} style={{ padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--soft)' }} />
         </label>
@@ -54,6 +61,7 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
       <ReminderPanel />
       <FsrsPanel />
       <SyncPanel />
+      <BuddiesPanel />
     </main>
   )
 }

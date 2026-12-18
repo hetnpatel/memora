@@ -31,6 +31,7 @@ export async function autoSync(): Promise<void> {
     const c = await getClient()
     if (!(await c!.auth.getSession()).data.session) return
     await sync()
+    await (await import('./buddies')).pushMyStats().catch(() => undefined)
     dispatchEvent(new Event('memora:synced'))
   } catch { /* try again next time */ }
 }

@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 
 export type Mode = 'glance' | 'classic' | 'audio'
 export type Palette = 'citrus' | 'sage' | 'ocean'
-export type Settings = { theme: 'light' | 'dark'; palette: Palette; focusMin: number; breakMin: number; newPerDay: number; mode: Mode; examDate: string }
-const DEFAULTS: Settings = { theme: 'light', palette: 'citrus', focusMin: 25, breakMin: 5, newPerDay: 20, mode: 'glance', examDate: '' }
+export type Settings = { theme: 'light' | 'dark'; palette: Palette; ambient: 'off' | 'brown' | 'rain'; focusMin: number; breakMin: number; newPerDay: number; mode: Mode; examDate: string }
+const DEFAULTS: Settings = { theme: 'light', palette: 'citrus', ambient: 'off', focusMin: 25, breakMin: 5, newPerDay: 20, mode: 'glance', examDate: '' }
 
 export function loadSettings(): Settings {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('settings') ?? '{}') } } catch { return DEFAULTS }
