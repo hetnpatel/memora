@@ -1,9 +1,15 @@
 import { fsrs, createEmptyCard, type Card as FsrsCard, type Grade } from 'ts-fsrs'
 import Dexie from 'dexie'
-import { db, kvGet, kvSet, type CardRow, type Rating, type RevRow } from './db'
-import { dayKey } from './stats'
+import { db, dayKey, kvGet, kvSet, type CardRow, type Rating, type RevRow } from './db'
 
-const f = fsrs({ enable_fuzz: false })
+let f = fsrs({ enable_fuzz: false })
+
+/** Applies FSRS parameters (Anki's or the user's) and desired retention. Call rebuildStates() afterwards to reschedule. */
+export function configureScheduler(p: { w?: number[]; retention?: number }) {
+  f = fsrs({ enable_fuzz: false, ...(p.w?.length ? { w: p.w } : {}), ...(p.retention ? { request_retention: p.retention } : {}) })
+}
+
+const bump = async (ts: number, by: number) => { const k = `day:${dayKey(ts)}`; await kvSet(k, Math.max(0, (await kvGet(k, 0)) + by)) }
 
 const toJson = (c: FsrsCard) => JSON.stringify(c)
 const fromJson = (s: string): FsrsCard => {
@@ -25,15 +31,22 @@ function apply(row: CardRow, c: FsrsCard | undefined): CardRow {
 
 /** Recomputes cached state for the given cards (all cards when omitted) from the review log. */
 export async function rebuildStates(keys?: string[]): Promise<void> {
-  const revs = keys ? await db.revlog.where('cardKey').anyOf(keys).toArray() : await db.revlog.toArray()
-  const byKey = new Map<string, RevRow[]>()
-  for (const r of revs) { const l = byKey.get(r.cardKey); if (l) l.push(r); else byKey.set(r.cardKey, [r]) }
-  const rows = keys ? (await db.cards.bulkGet(keys)).filter(Boolean) as CardRow[] : await db.cards.toArray()
-  const out = rows.map((row) => {
-    const log = byKey.get(row.key)
-    return apply(row, log?.length ? stateFromLog(log.sort((a, b) => a.ts - b.ts)) : undefined)
-  })
-  for (let i = 0; i < out.length; i += 1000) await db.cards.bulkPut(out.slice(i, i + 1000))
+  const state = new Map<string, FsrsCard>()
+  const step = (r: RevRow) => {
+    const cur: FsrsCard = state.get(r.cardKey) ?? createEmptyCard(new Date(r.ts))
+    state.set(r.cardKey, f.next(cur, new Date(r.ts), r.rating as Grade).card)
+  }
+  if (keys && keys.length < 2000) {
+    for (const k of keys) await db.revlog.where('[cardKey+ts]').between([k, Dexie.minKey], [k, Dexie.maxKey]).each(step)
+  } else {
+    // One ordered pass over the whole log: one card at a time, no per-card queries.
+    await db.revlog.orderBy('[cardKey+ts]').each(step)
+  }
+  const all = keys ?? (await db.cards.toCollection().primaryKeys())
+  for (let i = 0; i < all.length; i += 1000) {
+    const rows = (await db.cards.bulkGet(all.slice(i, i + 1000))).filter(Boolean) as CardRow[]
+    await db.cards.bulkPut(rows.map((row) => apply(row, state.get(row.key))))
+  }
 }
 
 export type QueueOpts = { newLimit: number; deck?: string; tag?: string; max?: number }
@@ -60,6 +73,7 @@ export async function grade(key: string, rating: Rating, ms: number, now = new D
     await db.revlog.put({ id, cardKey: key, rating, ts: now.getTime(), ms, source: 'app', synced: 0 })
     await db.cards.put(apply(row, next))
   })
+  await bump(now.getTime(), 1)
   return { due: next.due.getTime() }
 }
 
@@ -69,6 +83,7 @@ export async function undoLast(): Promise<RevRow | undefined> {
   if (!last) return
   await db.revlog.delete(last.id)
   await rebuildStates([last.cardKey])
+  await bump(last.ts, -1)
   if ((await db.revlog.where('cardKey').equals(last.cardKey).count()) === 0) {
     const k = `new:${dayKey(last.ts)}`
     await kvSet(k, Math.max(0, (await kvGet(k, 0)) - 1))

@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { supabase, sync, syncConfigured } from '../core/sync'
+import { getClient, sync, syncConfigured } from '../core/sync'
 
 export default function SyncPanel() {
   const [email, setEmail] = useState('')
   const [user, setUser] = useState<string>()
   const [msg, setMsg] = useState<string>()
-  useEffect(() => { supabase?.auth.getUser().then(({ data }) => setUser(data.user?.email ?? undefined)) }, [])
+  useEffect(() => { getClient()?.then((c) => c.auth.getUser()).then(({ data }) => setUser(data.user?.email ?? undefined)) }, [])
 
   if (!syncConfigured()) return <section className="card muted" style={{ fontSize: 14 }}>Cloud sync isn’t set up for this copy of the app. Your progress is saved on this device.</section>
 
@@ -21,13 +21,13 @@ export default function SyncPanel() {
           <p className="muted" style={{ margin: 0 }}>Signed in as {user}</p>
           <div className="row">
             <button className="btn btn-primary" style={{ flex: 1 }} onClick={run}>Sync now</button>
-            <button className="btn btn-soft" onClick={async () => { await supabase!.auth.signOut(); setUser(undefined) }}>Sign out</button>
+            <button className="btn btn-soft" onClick={async () => { await (await getClient()!).auth.signOut(); setUser(undefined) }}>Sign out</button>
           </div>
         </>
       ) : (
         <form className="row" onSubmit={async (e) => {
           e.preventDefault()
-          const { error } = await supabase!.auth.signInWithOtp({ email, options: { emailRedirectTo: location.href.split('#')[0] } })
+          const { error } = await (await getClient()!).auth.signInWithOtp({ email, options: { emailRedirectTo: location.href.split('#')[0] } })
           setMsg(error ? error.message : 'Check your email for a sign-in link.')
         }}>
           <label style={{ flex: 1 }}><span className="muted" style={{ fontSize: 13 }}>Email</span>

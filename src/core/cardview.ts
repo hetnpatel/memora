@@ -1,7 +1,13 @@
 import { db, type CardRow } from './db'
 import { renderCard, safeDecode, typeField } from './render'
 
+/** Object URLs for card images, capped so long sessions don't hold every image in memory. */
 const urls = new Map<string, string>()
+const MAX_URLS = 60
+function remember(key: string, blob: Blob) {
+  urls.set(key, URL.createObjectURL(blob))
+  while (urls.size > MAX_URLS) { const [k, u] = urls.entries().next().value!; URL.revokeObjectURL(u); urls.delete(k) }
+}
 const NAMES = /(?:src=["']?([^"' >]+))|(?:\[sound:([^\]]+)\])/g
 
 export type CardView = { key: string; q: string; a: string; css: string; typeAnswer?: string; tags: string[]; isNew: boolean }
@@ -14,9 +20,15 @@ export async function loadCard(c: CardRow): Promise<CardView> {
   if (!note || !model) return { key: c.key, q: '<p>Card data missing</p>', a: '', css: '', tags: c.tags, isNew: !c.fsrs }
   const names = new Set<string>()
   for (const fld of note.fields) for (const m of fld.matchAll(NAMES)) names.add(safeDecode(m[1] ?? m[2]))
-  const missing = [...names].filter((n) => !urls.has(n))
-  for (const row of await db.media.bulkGet(missing)) if (row) urls.set(row.name, URL.createObjectURL(row.blob))
-  const url = (n: string) => urls.get(n)
+  const key = (n: string) => (note.scope ? `${note.scope}/${n}` : n)
+  for (const n of names) { const u = urls.get(key(n)); if (u) { urls.delete(key(n)); urls.set(key(n), u) } } // mark as recently used
+  const missing = [...names].filter((n) => !urls.has(key(n)))
+  const rows = await db.media.bulkGet(missing.map(key))
+  for (let i = 0; i < missing.length; i++) {
+    const r = rows[i] ?? (note.scope ? await db.media.get(missing[i]) : undefined) // decks imported before media was kept per deck
+    if (r) remember(key(missing[i]), r.blob)
+  }
+  const url = (n: string) => urls.get(key(n))
   const tf = typeField(model, c.ord)
   const typeAnswer = tf ? note.fields[model.flds.indexOf(tf)]?.replace(/<[^>]*>/g, '').trim() : undefined
   return { key: c.key, q: clean(renderCard(model, note, c.ord, 'q', url)), a: clean(renderCard(model, note, c.ord, 'a', url)), css: model.css, typeAnswer, tags: c.tags, isNew: !c.fsrs }

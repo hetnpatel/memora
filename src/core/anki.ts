@@ -3,13 +3,17 @@ import { decompress } from 'fzstd'
 import type { Database } from 'sql.js'
 import { getSql } from './sqlite'
 
-export type Note = { id: number; mid: string; fields: string[]; tags: string[] }
+export type Note = { id: number; mid: string; fields: string[]; tags: string[]; scope?: string }
 export type Card = { id: number; nid: number; ord: number; did: string; suspended?: boolean; newPos?: number }
 export type Rev = { id: number; cid: number; ease: 1 | 2 | 3 | 4; ivl: number; time: number; type: number }
 export type Model = { name: string; type: 0 | 1; flds: string[]; tmpls: { name: string; qfmt: string; afmt: string }[]; css: string }
 export type AnkiPackage = {
   notes: Note[]; cards: Card[]; revlog: Rev[]
   models: Record<string, Model>; decks: Record<string, string>
+  /** The deck's FSRS settings from Anki, when it uses FSRS. */
+  fsrs?: { w: number[]; retention?: number }
+  /** Stable id for this deck's media (its oldest note id), so two decks' images never collide. */
+  scope: string
   /** Streams media one file at a time so multi-GB decks never sit in memory together. */
   media: () => AsyncGenerator<[string, Blob]>
 }
@@ -70,6 +74,30 @@ function readModels(db: Database): { models: Record<string, Model>; decks: Recor
 
 const MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', mp3: 'audio/mpeg', ogg: 'audio/ogg', wav: 'audio/wav', m4a: 'audio/mp4' }
 
+/** FSRS parameters: modern deck_config protobuf (a packed float list of 17, 19 or 21) or legacy dconf JSON. */
+function readFsrs(db: Database): AnkiPackage['fsrs'] {
+  if (hasTable(db, 'deck_config')) {
+    for (const [cfg] of rows(db, 'select config from deck_config')) {
+      for (const vals of pb(cfg as Uint8Array).values()) {
+        for (const v of vals) {
+          if (!(v instanceof Uint8Array) || ![68, 76, 84].includes(v.length)) continue
+          const w = Array.from(new Float32Array(v.slice().buffer), (x) => +x.toFixed(4))
+          if (w.every((x) => Number.isFinite(x) && x >= 0 && x < 200)) return { w }
+        }
+      }
+    }
+    return undefined
+  }
+  try {
+    const [d] = rows(db, 'select dconf from col')[0] as string[]
+    for (const c of Object.values(JSON.parse(d) as Record<string, any>)) {
+      const w = c.fsrsParams6?.length ? c.fsrsParams6 : c.fsrsParams5?.length ? c.fsrsParams5 : c.fsrsWeights
+      if (Array.isArray(w) && [17, 19, 21].includes(w.length)) return { w, retention: c.desiredRetention }
+    }
+  } catch { /* older collections have no FSRS settings */ }
+  return undefined
+}
+
 configure({ useWebWorkers: false })
 const bytes = (e: Entry) => (e as any).getData(new Uint8ArrayWriter()) as Promise<Uint8Array>
 
@@ -122,7 +150,8 @@ export async function readAnkiPackage(file: Blob, onProgress?: (p: number) => vo
         }
       } finally { await zip.close() }
     }
-    return { notes, cards, revlog, models, decks, media }
+    const scope = String(notes.reduce((m, n) => Math.min(m, n.id), Infinity))
+    return { notes, cards, revlog, models, decks, media, fsrs: readFsrs(db), scope }
   } finally {
     db.close()
   }

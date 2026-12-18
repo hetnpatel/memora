@@ -3,6 +3,7 @@ import { go, type Mode, type Palette, type Settings } from '../settings'
 const PALETTES: [Palette, string, string][] = [['citrus', 'Citrus', '#FF9F1C'], ['sage', 'Sage', '#A8D5A2'], ['ocean', 'Ocean', '#6EC3DE']]
 import { IX } from '../ui/Icons'
 import SyncPanel from './SyncPanel'
+import FsrsPanel from './FsrsPanel'
 
 const num = (label: string, value: number, min: number, max: number, set: (n: number) => void) => (
   <label className="row" style={{ justifyContent: 'space-between' }}>
@@ -49,6 +50,7 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
           <input type="date" value={s.examDate} onChange={(e) => update({ examDate: e.target.value })} style={{ padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--soft)' }} />
         </label>
       </section>
+      <FsrsPanel />
       <SyncPanel />
     </main>
   )

@@ -1,6 +1,6 @@
-import { db, kvGet, kvSet } from './db'
+import { db, dayKey, kvGet, kvSet } from './db'
 
-export const dayKey = (t: number | Date) => { const d = new Date(t); return `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}` }
+export { dayKey }
 
 /** Consecutive days with at least one review, ending today (or yesterday if today has none yet). */
 export function streak(days: Set<string>, today = new Date()): number {
@@ -12,16 +12,14 @@ export function streak(days: Set<string>, today = new Date()): number {
 }
 
 export async function todayStats(newPerDay: number, now = new Date()) {
-  const start = new Date(now); start.setHours(0, 0, 0, 0)
-  const end = new Date(start); end.setDate(end.getDate() + 1)
-  const [due, newAvail, doneToday, recent, newDone] = await Promise.all([
+  const [due, newAvail, doneToday, dayRows, newDone] = await Promise.all([
     db.cards.where('due').between(1, now.getTime(), true, true).count(),
     db.cards.where('due').equals(0).count(),
-    db.revlog.where('ts').aboveOrEqual(start.getTime()).count(),
-    db.revlog.where('ts').above(now.getTime() - 400 * 86_400_000).toArray(),
+    kvGet(`day:${dayKey(now)}`, 0),
+    db.kv.where('k').startsWith('day:').or('k').startsWith('ankiday:').toArray(),
     newDoneToday(now),
   ])
-  const days = new Set(recent.map((r) => dayKey(r.ts)))
+  const days = new Set(dayRows.filter((r) => (r.v as number) > 0).map((r) => r.k.split(':')[1]))
   return { due, newLeft: Math.min(newAvail, Math.max(0, newPerDay - newDone)), doneToday, streak: streak(days, now), total: await db.cards.count() }
 }
 

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { readAnkiPackage } from './anki'
-import { buildApkg } from './fixture'
+import { buildApkg, ANKI_W } from './fixture'
 
 describe.each([false, true])('readAnkiPackage (modern=%s)', (modern) => {
   it('reads notes, cards, history, models and media', async () => {
@@ -16,6 +16,9 @@ describe.each([false, true])('readAnkiPackage (modern=%s)', (modern) => {
     expect(p.models['100'].tmpls[0].afmt).toContain('{{Back}}')
     expect(p.models['100'].flds).toEqual(['Front', 'Back', 'Extra'])
     expect(p.decks['1']).toBe('Step 1::Renal')
+    expect(p.fsrs?.w.map((x) => +x.toFixed(4))).toEqual(ANKI_W)
+    if (!modern) expect(p.fsrs?.retention).toBe(0.85)
+    expect(p.scope).toBe('1')
     const media: [string, Blob][] = []
     for await (const m of p.media()) media.push(m)
     expect(media).toHaveLength(1)

@@ -1,23 +1,31 @@
-import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { db, kvGet, kvSet, type RevRow } from './db'
 import { rebuildStates } from './scheduler'
 
 const URL_ = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
-export const supabase: SupabaseClient | undefined = URL_ && KEY ? createClient(URL_, KEY) : undefined
-export const syncConfigured = () => !!supabase
+let client: Promise<SupabaseClient> | undefined
+/** Loads the Supabase library only when sync is actually used. */
+export function getClient(): Promise<SupabaseClient> | undefined {
+  if (!URL_ || !KEY) return undefined
+  client ??= import('@supabase/supabase-js').then(({ createClient }) => createClient(URL_, KEY))
+  return client
+}
+export const syncConfigured = () => !!(URL_ && KEY)
 
 type Remote = { seq: number; id: number; card_key: string; rating: number; ts: number; ms: number; source: string }
 
 /** Pushes local reviews, pulls other devices' reviews, then reschedules the touched cards. Returns counts. */
 /** Removes an undone review from the server (best effort; devices that already pulled it keep it). */
 export async function unsyncReview(id: number): Promise<void> {
+  const supabase = await getClient()
   if (!supabase) return
   const { error } = await supabase.from('revlog').delete().eq('id', id)
   if (error) throw error
 }
 
 export async function sync(): Promise<{ pushed: number; pulled: number }> {
+  const supabase = await getClient()
   if (!supabase) return { pushed: 0, pulled: 0 }
   const { data: u } = await supabase.auth.getUser()
   if (!u.user) throw new Error('Sign in to sync')

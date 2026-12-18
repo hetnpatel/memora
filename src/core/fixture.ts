@@ -3,6 +3,9 @@ import JSZip from 'jszip'
 import { getSql } from './sqlite'
 
 const enc = new TextEncoder()
+/** 19 FSRS-5 parameters as Anki stores them. */
+export const ANKI_W = [0.41, 1.18, 3.17, 15.69, 7.19, 0.53, 1.46, 0.0046, 1.55, 0.12, 1.01, 1.93, 0.11, 0.3, 2.27, 0.25, 2.99, 0.52, 0.66]
+const floats = (xs: number[]) => new Uint8Array(new Float32Array(xs).buffer)
 function varint(n: number): number[] { const o: number[] = []; while (n > 127) { o.push((n & 127) | 128); n = Math.floor(n / 128) } o.push(n); return o }
 export function pbMsg(fields: [number, number | string | Uint8Array][]): Uint8Array {
   const out: number[] = []
@@ -33,13 +36,15 @@ export async function buildApkg(modern = false): Promise<Blob> {
     db.run("insert into fields values (100,0,'Front'),(100,1,'Back'),(100,2,'Extra'),(200,0,'Text'),(200,1,'Extra')")
     db.run('insert into templates values (100,0,?,?),(200,0,?,?)', ['Card 1', pbMsg([[1, '{{Front}}'], [2, '{{FrontSide}}<hr>{{Back}}']]), 'Cloze', pbMsg([[1, '{{cloze:Text}}'], [2, '{{cloze:Text}}<br>{{Extra}}']])])
     db.run("insert into decks values (1,'Step 1\x1fRenal')")
+    db.run('create table deck_config(id int, name text, config blob)')
+    db.run('insert into deck_config values (1,?,?)', ['Default', pbMsg([[1, floats([1, 10])], [5, floats(ANKI_W)], [37, 0]])])
   } else {
-    db.run('create table col(models text, decks text)')
+    db.run('create table col(models text, decks text, dconf text)')
     const models = {
       100: { name: 'Basic', type: 0, css: '.card{}', flds: [{ name: 'Front' }, { name: 'Back' }, { name: 'Extra' }], tmpls: [{ name: 'Card 1', qfmt: '{{Front}}', afmt: '{{FrontSide}}<hr>{{Back}}' }] },
       200: { name: 'Cloze', type: 1, css: '', flds: [{ name: 'Text' }, { name: 'Extra' }], tmpls: [{ name: 'Cloze', qfmt: '{{cloze:Text}}', afmt: '{{cloze:Text}}<br>{{Extra}}' }] },
     }
-    db.run('insert into col values (?,?)', [JSON.stringify(models), JSON.stringify({ 1: { name: 'Step 1::Renal' } })])
+    db.run('insert into col values (?,?,?)', [JSON.stringify(models), JSON.stringify({ 1: { name: 'Step 1::Renal' } }), JSON.stringify({ 1: { name: 'Default', fsrsWeights: ANKI_W, desiredRetention: 0.85 } })])
   }
   for (const n of NOTES) db.run('insert into notes values (?,?,?,?)', n)
   for (const c of CARDS) db.run('insert into cards values (?,?,?,?,?,?,?)', c)

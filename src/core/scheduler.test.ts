@@ -4,6 +4,9 @@ import { db, importPackage } from './db'
 import { readAnkiPackage } from './anki'
 import { buildApkg } from './fixture'
 import { bumpNewToday, newDoneToday } from './stats'
+import { configureScheduler } from './scheduler'
+import { dayKey, todayStats } from './stats'
+import { exportProgress, importProgress } from './backup'
 import { buildQueue, grade, previewIntervals, rebuildStates, stateFromLog, undoLast, fmtInterval } from './scheduler'
 
 beforeEach(async () => {
@@ -52,4 +55,41 @@ it('formats intervals', () => {
   expect(fmtInterval(60_000)).toBe('1m')
   expect(fmtInterval(3 * 86_400_000)).toBe('3d')
   expect(fmtInterval(60 * 86_400_000)).toBe('2mo')
+})
+
+it('rebuilding everything matches rebuilding one card', async () => {
+  const one = (await db.cards.get('1:0'))!.due
+  await db.cards.update('1:0', { due: 0, fsrs: undefined })
+  await rebuildStates()
+  expect((await db.cards.get('1:0'))!.due).toBe(one)
+})
+
+it('uses Anki FSRS settings: higher desired retention means sooner reviews', async () => {
+  configureScheduler({ retention: 0.8 })
+  await rebuildStates(['1:0'])
+  const relaxed = (await db.cards.get('1:0'))!.due
+  configureScheduler({ retention: 0.97 })
+  await rebuildStates(['1:0'])
+  expect((await db.cards.get('1:0'))!.due).toBeLessThan(relaxed)
+  configureScheduler({})
+})
+
+it('keeps per-day review counts for Today and the streak', async () => {
+  const now = new Date()
+  await grade('2:0', 3, 1000, now)
+  await grade('2:1', 3, 1000, now)
+  expect((await todayStats(20, now)).doneToday).toBe(2)
+  await undoLast()
+  expect((await todayStats(20, now)).doneToday).toBe(1)
+  expect((await todayStats(20, now)).streak).toBe(1)
+  expect(dayKey(now)).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+})
+
+it('backs up and restores progress', async () => {
+  await grade('2:0', 3, 1000, new Date())
+  const json = await exportProgress()
+  await db.revlog.clear()
+  const r = await importProgress(json)
+  expect(r.reviews).toBe(3)
+  expect((await db.cards.get('2:0'))!.fsrs).toBeTruthy()
 })

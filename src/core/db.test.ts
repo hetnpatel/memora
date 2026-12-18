@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto'
 import { it, expect } from 'vitest'
-import { db, importPackage } from './db'
+import { db, importPackage, kvGet } from './db'
 import { readAnkiPackage } from './anki'
 import { buildApkg } from './fixture'
 
@@ -17,5 +17,8 @@ it('imports once, maps history to card keys, and is idempotent', async () => {
   expect(revs.map((r) => r.rating)).toEqual([3, 3])
   expect(revs[0].source).toBe('anki')
   expect((await db.cards.get('2:1'))?.deck).toBe('Step 1::Renal')
-  expect((await db.media.get('a.png'))?.blob.size).toBe(3)
+  expect((await db.media.get('1/a.png'))?.blob.size).toBe(3) // media is kept per deck
+  expect((await db.notes.get(2))?.scope).toBe('1')
+  expect(await kvGet('fsrsParams', null)).toMatchObject({ retention: 0.85 })
+  expect(await kvGet('ankiday:2023-11-14', 0)).toBe(1) // imported history counts toward the streak
 })

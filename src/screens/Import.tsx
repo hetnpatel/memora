@@ -1,7 +1,4 @@
 import { useState } from 'react'
-import { readAnkiPackage } from '../core/anki'
-import { importPackage } from '../core/db'
-import { rebuildStates } from '../core/scheduler'
 import { go } from '../settings'
 import { IX } from '../ui/Icons'
 
@@ -13,17 +10,20 @@ export default function Import() {
   async function onFile(f?: File) {
     if (!f) return
     setErr(undefined); setMsg(undefined); setP(0)
-    try {
-      const pkg = await readAnkiPackage(f, setP)
-      const r = await importPackage(pkg, (x) => setP(x * 0.9))
-      setMsg('Scheduling your history…')
-      await rebuildStates(pkg.cards.map((c) => `${c.nid}:${c.ord}`))
-      setP(1)
-      setMsg(`Imported ${r.cards.toLocaleString()} cards${r.revs ? ` and ${r.revs.toLocaleString()} past reviews` : ''}.`)
-    } catch (e) {
-      setP(undefined)
-      setErr(e instanceof Error ? e.message : 'Import failed')
+    navigator.storage?.persist?.().catch(() => undefined)
+    const w = new Worker(new URL('../core/import.worker.ts', import.meta.url), { type: 'module' })
+    w.onmessage = (e) => {
+      const d = e.data
+      if (d.p !== undefined) setP(d.p)
+      if (d.msg) setMsg(d.msg)
+      if (d.error) { setP(undefined); setErr(d.error); w.terminate() }
+      if (d.done) {
+        setP(1)
+        setMsg(`Imported ${d.done.cards.toLocaleString()} cards${d.done.revs ? ` and ${d.done.revs.toLocaleString()} past reviews` : ''}.${d.done.fsrs ? ' Using your Anki FSRS settings.' : ''}`)
+        w.terminate()
+      }
     }
+    w.postMessage(f)
   }
 
   return (
