@@ -91,6 +91,12 @@ export async function undoLast(): Promise<RevRow | undefined> {
   return last
 }
 
+/** The card's FSRS state (a fresh card when never reviewed). */
+export const stateOf = (row: CardRow): FsrsCard => (row.fsrs ? fromJson(row.fsrs) : createEmptyCard())
+
+/** Probability (0–1) the card is still remembered at `now`. */
+export const retrievability = (row: CardRow, now: Date): number => (row.fsrs ? f.get_retrievability(fromJson(row.fsrs), now, false) : 0)
+
 export function fmtInterval(ms: number): string {
   const m = ms / 60_000, d = ms / 86_400_000
   if (m < 60) return `${Math.max(1, Math.round(m))}m`

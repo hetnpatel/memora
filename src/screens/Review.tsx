@@ -8,6 +8,7 @@ import { stopListening, stopSpeech } from '../core/speech'
 import { db } from '../core/db'
 import { go, type Mode, type Settings } from '../settings'
 import { unsyncReview } from '../core/sync'
+import { drillKeys } from '../drill'
 import { IClock, IUndo, IX } from '../ui/Icons'
 import Glance from './modes/Glance'
 import Classic from './modes/Classic'
@@ -27,9 +28,10 @@ export default function Review({ settings, q }: { settings: Settings; q: URLSear
   const busy = useRef(false)
 
   const refill = useCallback(async () => {
+    if (q.get('drill')) { setQueue(((await db.cards.bulkGet(drillKeys())).filter(Boolean) as CardRow[]).filter((c) => c.due !== -1)); return }
     const s = await todayStats(settings.newPerDay)
     setQueue(await buildQueue(new Date(), { newLimit: s.newLeft, max: 500 }))
-  }, [settings.newPerDay])
+  }, [settings.newPerDay, q])
 
   useEffect(() => { refill(); pomo.dispatch({ type: 'start', now: Date.now() }); return () => { stopSpeech(); stopListening() } }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -80,7 +82,7 @@ export default function Review({ settings, q }: { settings: Settings; q: URLSear
       <header className="row" style={{ justifyContent: 'space-between' }}>
         <button className="pill btn-soft" aria-label="End session" onClick={() => go('/')}><IX /></button>
         <span className="pill btn-primary" style={{ fontVariantNumeric: 'tabular-nums' }}><span style={{ color: 'var(--accent)', display: 'flex' }}><IClock /></span>{timer}</span>
-        <span className="pill btn-soft">{queue?.length ?? '–'} left</span>
+        <span className="pill btn-soft" style={{ whiteSpace: 'nowrap' }}>{q.get('label') ? `${q.get('label')} · ` : ''}{queue?.length ?? '–'} left</span>
         <button className="pill btn-soft" aria-label="Undo last grade" onClick={onUndo}><IUndo /></button>
       </header>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0,1fr))', gap: 6 }} aria-hidden="true">
