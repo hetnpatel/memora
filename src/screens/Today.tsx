@@ -58,14 +58,11 @@ export default function Today({ settings, update }: { settings: Settings; update
           </section>
 
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-          <section className="grid2">
-            <div className="card"><span className="big" style={{ fontSize: 48 }}>{s?.due ?? '–'}</span><p className="muted" style={{ margin: '6px 0 0' }}>reviews due</p></div>
-            <div className="card"><span className="big" style={{ fontSize: 48 }}>{s?.newLeft ?? '–'}</span><p className="muted" style={{ margin: '6px 0 0' }}>new today</p></div>
-          </section>
 
           {s && (s.due + s.newLeft > 0) && (
             <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 6, padding: 16 }}>
               <div className="row" style={{ justifyContent: 'space-between' }}><span style={{ fontWeight: 500 }}>Today's plan</span><span className="muted">~{s.minutes} min · {s.blocks} {s.blocks === 1 ? 'block' : 'blocks'}</span></div>
+              <div className="muted" style={{ fontSize: 14 }}>{s.due} {s.due === 1 ? 'review' : 'reviews'} due · {s.newLeft} new</div>
               {p?.daysLeft !== undefined && (p.behind
                 ? <span style={{ fontSize: 14, color: 'var(--on-soft)', background: 'var(--accent-soft)', borderRadius: 12, padding: '8px 10px' }}>Behind: new cards finish {fmt(p.finish)}. You need {p.neededPerDay} a day to finish before the exam.</span>
                 : <span className="muted" style={{ fontSize: 14 }}>On pace: new cards finish {fmt(p.finish)}</span>)}
@@ -75,11 +72,6 @@ export default function Today({ settings, update }: { settings: Settings; update
             <button className="btn btn-accent" style={{ minHeight: 60 }} onClick={async () => startDrill(await cramKeys(new Date()), 'Cram')}>Cram mode: your 200 weakest cards</button>
           )}
           <section style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            <h2 style={{ margin: '6px 0 0', fontSize: 18, fontWeight: 500 }}>Got a minute?</h2>
-            <div className="grid2">
-              <button className="card" style={{ textAlign: 'left' }} onClick={() => start(2)}><span className="big" style={{ fontSize: 32 }}>2 min</span><p className="muted" style={{ margin: '6px 0 0', fontSize: 14 }}>Quick burst</p></button>
-              <button className="card" style={{ textAlign: 'left' }} onClick={() => start(5)}><span className="big" style={{ fontSize: 32 }}>5 min</span><p className="muted" style={{ margin: '6px 0 0', fontSize: 14 }}>Short session</p></button>
-            </div>
             <button className="btn btn-primary" style={{ minHeight: 68 }} onClick={() => start(settings.focusMin)}>Start {settings.focusMin}-min focus block</button>
           </section>
 
