@@ -1,5 +1,8 @@
 import { go, type Mode, type Palette, type Settings } from '../settings'
 
+/** Width that fits the chosen option, so the arrow sits right after the text. */
+const fit = (label: string) => `calc(${label.length * 0.6}em + 50px)`
+
 const PALETTES: [Palette, string, string][] = [['citrus', 'Citrus', '#FF9F1C'], ['sage', 'Sage', '#A8D5A2'], ['ocean', 'Ocean', '#6EC3DE']]
 import { IX } from '../ui/Icons'
 import SyncPanel from './SyncPanel'
@@ -43,13 +46,13 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
         {num('New cards per day', s.newPerDay, 0, 500, (n) => update({ newPerDay: n }))}
         <label className="row" style={{ justifyContent: 'space-between' }}>
           <span>Review style</span>
-          <select value={s.mode} onChange={(e) => update({ mode: e.target.value as Mode })} style={{ padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--soft)' }}>
+          <select value={s.mode} onChange={(e) => update({ mode: e.target.value as Mode })} className="select" style={{ width: fit({ glance: 'Glance', classic: 'Classic', audio: 'Hands-free' }[s.mode]) }}>
             <option value="glance">Glance</option><option value="classic">Classic</option><option value="audio">Hands-free</option>
           </select>
         </label>
         <label className="row" style={{ justifyContent: 'space-between' }}>
           <span>Focus sound</span>
-          <select value={s.ambient} onChange={(e) => update({ ambient: e.target.value as Settings['ambient'] })} style={{ padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--soft)' }}>
+          <select value={s.ambient} onChange={(e) => update({ ambient: e.target.value as Settings['ambient'] })} className="select" style={{ width: fit({ off: 'Off', brown: 'Brown noise', rain: 'Rain' }[s.ambient]) }}>
             <option value="off">Off</option><option value="brown">Brown noise</option><option value="rain">Rain</option>
           </select>
         </label>

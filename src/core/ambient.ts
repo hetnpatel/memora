@@ -17,10 +17,11 @@ function buffer(c: AudioContext, kind: Ambient): AudioBuffer {
       const w = Math.random() * 2 - 1
       if (kind === 'brown') { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.2 }
       else {
-        b0 = 0.99765 * b0 + w * 0.099; b1 = 0.963 * b1 + w * 0.2965; b2 = 0.57 * b2 + w * 1.0527
-        if (Math.random() < 0.0004) drop = 0.6 + Math.random() * 0.4
-        drop *= 0.996
-        d[i] = (b0 + b1 + b2 + w * 0.1848) * 0.06 + w * drop * 0.25
+        b0 = 0.99765 * b0 + w * 0.099; b1 = 0.963 * b1 + w * 0.2965; b2 = 0.57 * b2 + w * 0.35
+        if (Math.random() < 0.00007) drop = 0.4 + Math.random() * 0.35 // ~3 soft drops a second
+        drop *= 0.9993
+        last = 0.92 * last + 0.08 * w // smooth the drops so they patter instead of crackle
+        d[i] = (b0 + b1 + b2) * 0.055 + last * drop * 0.9
       }
     }
     const fade = c.sampleRate * 0.05 // soften the loop seam
