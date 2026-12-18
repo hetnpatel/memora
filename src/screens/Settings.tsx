@@ -16,6 +16,7 @@ import { IX } from '../ui/Icons'
 import SyncPanel from './SyncPanel'
 import FsrsPanel from './FsrsPanel'
 import ReminderPanel from './ReminderPanel'
+import VoicePanel from './VoicePanel'
 import BuddiesPanel from './BuddiesPanel'
 
 const num = (label: string, value: number, min: number, max: number, set: (n: number) => void) => (
@@ -82,6 +83,7 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
           <input type="date" value={s.examDate} onChange={(e) => update({ examDate: e.target.value })} style={{ padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--soft)' }} />
         </label>
       </section>
+      <VoicePanel settings={s} update={update} />
       <ReminderPanel />
       <FsrsPanel />
       <SyncPanel />

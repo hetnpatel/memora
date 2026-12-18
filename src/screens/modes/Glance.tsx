@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ModeProps } from '../Review'
 import { IUp } from '../../ui/Icons'
 import { answerOnly } from '../../core/render'
-import CardFrame from '../../ui/CardFrame'
+import CardFrame, { cardSize } from '../../ui/CardFrame'
 import { cue } from '../../core/cues'
 import { topicOf } from '../../core/insights'
 import { topicColor } from '../../ui/topic'
@@ -52,7 +52,7 @@ export default function Glance({ card, onGrade }: ModeProps) {
             <span className="pill" style={{ background: 'rgba(255,255,255,.45)', padding: '8px 14px', fontSize: 14 }}><span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: topicColor(topicOf(card.tags)) }} />{topicOf(card.tags)}</span>
             <span className="pill" style={{ background: '#fff', color: '#111', width: 48, height: 48, justifyContent: 'center', padding: 0 }} aria-hidden="true"><IUp /></span>
           </div>
-          <div style={{ marginTop: 'auto' }}><CardFrame html={card.q} css={card.css} fontSize={flipped ? 22 : 30} onAccent /></div>
+          <div style={{ marginTop: 'auto' }}><CardFrame html={card.q} css={card.css} fontSize={flipped ? cardSize() : Math.round(cardSize() * 1.3)} onAccent /></div>
         </div>
         {flipped && (
           <div className="card flip-in" style={{ borderRadius: 36, padding: 24, flex: 1, overflow: 'auto', transformOrigin: 'top center' }}><CardFrame html={answerOnly(card.q, card.a)} css={card.css} /></div>

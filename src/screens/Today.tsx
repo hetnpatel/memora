@@ -86,7 +86,7 @@ export default function Today({ settings, update }: { settings: Settings; update
               </div>
               {s.due + s.newLeft > 0 && (
                 <div aria-hidden="true" style={{ display: 'flex', gap: 6 }}>
-                  {Array.from({ length: Math.min((prev?.blocksDone ?? 0) + s.blocks, 8) }, (_, i) => { const done = i < (prev?.blocksDone ?? 0), cur = i === (prev?.blocksDone ?? 0); return <span key={i} className={cur ? 'hatch shimmer' : ''} style={{ flex: 1, height: 8, borderRadius: 4, background: done ? 'var(--primary)' : cur ? undefined : 'var(--soft)', transition: 'background .6s' }} /> })}
+                  {Array.from({ length: Math.min((prev?.blocksDone ?? 0) + s.blocks, 8) }, (_, i) => { const done = i < (prev?.blocksDone ?? 0), cur = i === (prev?.blocksDone ?? 0); return <span key={i} className={cur ? 'hatch' : ''} style={{ flex: 1, height: 8, borderRadius: 4, background: done ? 'var(--primary)' : cur ? undefined : 'var(--soft)', transition: 'background .6s' }} /> })}
                 </div>
               )}
               <div className="row muted" style={{ justifyContent: 'space-between', fontSize: 14 }}>

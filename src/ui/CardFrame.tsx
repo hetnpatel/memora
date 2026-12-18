@@ -6,7 +6,10 @@ const cssVar = (n: string) => getComputedStyle(document.documentElement).getProp
  * Shows card HTML in a sandboxed iframe: no scripts or event handlers can run (no allow-scripts),
  * and the deck's own CSS applies without touching the app's styles. Height follows the content.
  */
-export default function CardFrame({ html, css, fontSize = 22, onAccent = false }: { html: string; css: string; fontSize?: number; onAccent?: boolean }) {
+/** Comfortable reading size for the screen: 22 px on phones up to 32 px on laptops. */
+export const cardSize = () => (typeof innerWidth === 'undefined' ? 22 : innerWidth >= 1200 ? 32 : innerWidth >= 900 ? 29 : innerWidth >= 700 ? 26 : 22)
+
+export default function CardFrame({ html, css, fontSize = cardSize(), onAccent = false }: { html: string; css: string; fontSize?: number; onAccent?: boolean }) {
   const ref = useRef<HTMLIFrameElement>(null)
   const [h, setH] = useState(40)
   const dark = document.documentElement.dataset.theme === 'dark'
