@@ -20,7 +20,7 @@ export async function todayStats(newPerDay: number, now = new Date()) {
     newDoneToday(now),
   ])
   const days = new Set(dayRows.filter((r) => (r.v as number) > 0).map((r) => r.k.split(':')[1]))
-  return { due, newLeft: Math.min(newAvail, Math.max(0, newPerDay - newDone)), doneToday, streak: streak(days, now), total: await db.cards.count() }
+  return { doneTodayReviews: doneToday, due, newLeft: Math.min(newAvail, Math.max(0, newPerDay - newDone)), doneToday, streak: streak(days, now), total: await db.cards.count() }
 }
 
 export const newDoneToday = (now = new Date()) => kvGet(`new:${dayKey(now)}`, 0)

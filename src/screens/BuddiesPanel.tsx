@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { syncConfigured, getClient } from '../core/sync'
+import { EmptyArt } from '../ui/motion'
 import { addBuddy, listBuddies, myProfile, type Buddy } from '../core/buddies'
 
 /** Share streaks with friends. Needs cloud sync and sign-in. */
@@ -44,7 +45,7 @@ export default function BuddiesPanel() {
               style={{ flex: 1, padding: '12px 14px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--soft)', letterSpacing: '.12em' }} />
             <button className="btn btn-primary">Add</button>
           </form>
-          {list.length === 0 ? <p className="muted" style={{ margin: 0, fontSize: 14 }}>No buddies yet. Share your code with a friend.</p> : (
+          {list.length === 0 ? <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}><EmptyArt kind="friends" /><p className="muted" style={{ margin: 0, fontSize: 14 }}>No buddies yet. Share your code with a friend.</p></div> : (
             <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
               {list.map((b) => (
                 <li key={b.handle} className="row" style={{ justifyContent: 'space-between', background: 'var(--soft)', borderRadius: 16, padding: '12px 14px' }}>

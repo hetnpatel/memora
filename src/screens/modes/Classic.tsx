@@ -3,6 +3,7 @@ import type { ModeProps } from '../Review'
 import type { Rating } from '../../core/db'
 import CardFrame from '../../ui/CardFrame'
 import ScribblePad from '../../ui/ScribblePad'
+import { cue } from '../../core/cues'
 
 const BTN: [Rating, string, string, string][] = [
   [1, 'Again', 'var(--miss-b)', 'var(--text)'], [2, 'Hard', 'var(--accent-soft)', 'var(--on-soft)'],
@@ -51,7 +52,7 @@ export default function Classic({ card, intervals, onGrade }: ModeProps) {
           {scribble && <ScribblePad />}
           <div className="row">
             <button className="btn btn-soft" style={{ minHeight: 68 }} aria-pressed={scribble} onClick={() => setScribble(!scribble)}>{scribble ? 'Hide pad' : 'Scribble'}</button>
-            <button className="btn btn-primary" style={{ minHeight: 68, flex: 1 }} onClick={() => setFlipped(true)}>Show answer</button>
+            <button className="btn btn-primary" style={{ minHeight: 68, flex: 1 }} onClick={() => { cue('flip'); setFlipped(true) }}>Show answer</button>
           </div>
         </>
       )}

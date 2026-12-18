@@ -1,8 +1,10 @@
+import type React from 'react'
 import { useEffect, useState } from 'react'
 import { cramKeys, forecast, heatmap, leeches, mastery, timeSinks, topicKeys, unlockUWorld, weeklyTrend, type Mastery } from '../core/insights'
 import { startDrill } from '../drill'
 import { go, type Settings } from '../settings'
 import { IX } from '../ui/Icons'
+import { topicColor } from '../ui/topic'
 
 type Data = { m: Mastery[]; f: { day: string; count: number }[]; h: { day: string; count: number }[]; t: { weekStart: string; pct?: number }[]; leech: string[]; sinks: string[] }
 
@@ -18,6 +20,8 @@ export default function Insights({ settings }: { settings: Settings }) {
   const [d, setD] = useState<Data>()
   const [qids, setQids] = useState('')
   const [msg, setMsg] = useState<string>()
+  const [grown, setGrown] = useState(false)
+  useEffect(() => { if (d) requestAnimationFrame(() => setGrown(true)) }, [d])
   useEffect(() => {
     const now = new Date()
     Promise.all([mastery(now), forecast(now), heatmap(now), weeklyTrend(now), leeches(), timeSinks(now)])
@@ -43,7 +47,7 @@ export default function Insights({ settings }: { settings: Settings }) {
       {!d ? <p className="muted">Crunching your reviews…</p> : (
         <div className="today-grid">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-            <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12, viewTransitionName: 'hero' } as React.CSSProperties}>
               <H2 note="Last 60 days · tap to drill">Mastery map</H2>
               {d.m.length === 0 ? <p className="muted" style={{ margin: 0 }}>Review a few cards and your topics will show up here.</p> : (
                 <div className="grid2">
@@ -51,9 +55,10 @@ export default function Insights({ settings }: { settings: Settings }) {
                     const [bg, fg] = tone(t.pct)
                     return (
                       <button key={t.topic} onClick={async () => startDrill(await topicKeys(t.topic, new Date()), t.topic)}
-                        style={{ background: bg, color: fg, borderRadius: 18, padding: '12px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, textAlign: 'left' }}>
-                        <span style={{ fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.topic}</span>
-                        <span style={{ fontVariantNumeric: 'tabular-nums' }}>{t.pct === undefined ? `${t.reviews} rev` : `${t.pct}%`}</span>
+                        style={{ position: 'relative', overflow: 'hidden', background: 'var(--soft)', color: fg, borderRadius: 18, padding: '12px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, textAlign: 'left' }}>
+                        <span aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: grown ? `${t.pct ?? 100}%` : 0, background: bg, transition: 'height .9s cubic-bezier(.2,.9,.3,1)' }} />
+                        <span style={{ position: 'relative', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 6 }}><span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', flex: 'none', background: topicColor(t.topic) }} />{t.topic}</span>
+                        <span style={{ position: 'relative', fontVariantNumeric: 'tabular-nums' }}>{t.pct === undefined ? `${t.reviews} rev` : `${t.pct}%`}</span>
                       </button>
                     )
                   })}

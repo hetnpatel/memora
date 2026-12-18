@@ -9,7 +9,10 @@ import { db } from '../core/db'
 import { go, type Mode, type Settings } from '../settings'
 import { unsyncReview } from '../core/sync'
 import { drillKeys } from '../drill'
-import { IClock, IUndo, IX } from '../ui/Icons'
+import { IUndo, IX } from '../ui/Icons'
+import { EmptyArt, TimerRing } from '../ui/motion'
+import { cue } from '../core/cues'
+import { kvGet, kvSet } from '../core/db'
 import Glance from './modes/Glance'
 import Classic from './modes/Classic'
 import Audio from './modes/Audio'
@@ -32,6 +35,15 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
   const [graceDone, setGraceDone] = useState(false)
   const [overtime, setOvertime] = useState(false)
   useEffect(() => { if (pomo.phase === 'focus') { setGraceDone(false); setOvertime(false); setRatings([]); setDismissed(false) } }, [pomo.phase, pomo.block])
+  // Block end: chime, and count the finished focus block toward today's plan bar.
+  const lastPhase = useRef(pomo.phase)
+  useEffect(() => {
+    if (lastPhase.current === 'focus' && pomo.phase === 'break') {
+      cue('chime')
+      if (min >= settings.focusMin) { const k = `blocks:${new Date().toDateString()}`; kvGet(k, 0).then((n) => kvSet(k, n + 1)) }
+    }
+    lastPhase.current = pomo.phase
+  }, [pomo.phase]) // eslint-disable-line react-hooks/exhaustive-deps
   // Ambient sound plays during focus blocks only.
   useEffect(() => { if (pomo.phase === 'focus') playAmbient(settings.ambient); else stopAmbient(); return () => stopAmbient() }, [pomo.phase, settings.ambient])
   // Adaptive blocks: suggest an early break when accuracy dips late in a block.
@@ -41,7 +53,7 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
   const refill = useCallback(async () => {
     if (q.get('drill')) { setQueue(((await db.cards.bulkGet(drillKeys())).filter(Boolean) as CardRow[]).filter((c) => c.due !== -1)); return }
     const s = await todayStats(settings.newPerDay)
-    setQueue(await buildQueue(new Date(), { newLimit: s.newLeft, max: 500 }))
+    setQueue(await buildQueue(new Date(), { newLimit: s.newLeft, max: 500, burySiblings: settings.bury, reviewLimit: settings.reviewLimit || undefined, reviewsDoneToday: s.doneToday, deck: settings.deck || undefined }))
   }, [settings.newPerDay, q])
 
   useEffect(() => { refill(); pomo.dispatch({ type: 'start', now: Date.now() }); return () => { stopSpeech(); stopListening(); dispatchEvent(new Event('memora:session-end')) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -50,7 +62,7 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
     const c = queue?.[0]
     if (!c) { setCard(undefined); return }
     let live = true
-    loadCard(c).then((v) => { if (live) { setCard(v); shownAt.current = Date.now() } })
+    loadCard(c, { reverse: settings.reverse }).then((v) => { if (live) { setCard(v); shownAt.current = Date.now() } })
     previewIntervals(c.key).then((p) => live && setIntervals(p))
     return () => { live = false }
   }, [queue])
@@ -103,10 +115,10 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
       )}
       {pomo.phase !== 'focus' && <p className="pill" role="status" style={{ alignSelf: 'center', margin: 0, background: 'var(--accent-soft)', color: 'var(--on-soft)', fontSize: 14 }}>{overtime ? `Finishing the last ${left}` : 'Time’s up. Finish this card, then take your break.'}</p>}
       <header className="row" style={{ justifyContent: 'space-between' }}>
-        <button className="pill btn-soft" aria-label="End session" onClick={() => go('/')}><IX /></button>
-        <span className="pill btn-primary" style={{ fontVariantNumeric: 'tabular-nums' }}><span style={{ color: 'var(--accent)', display: 'flex' }}><IClock /></span>{timer}</span>
-        <span className="pill btn-soft" style={{ whiteSpace: 'nowrap' }}>{q.get('label') ? `${q.get('label')} · ` : ''}{queue?.length ?? '–'} left</span>
-        <button className="pill btn-soft" aria-label="Undo last grade" onClick={onUndo}><IUndo /></button>
+        <button className="pill glass" aria-label="End session" onClick={() => go('/')}><IX /></button>
+        <TimerRing progress={progress} label={timer} urgent={pomo.phase === 'focus' && pomo.remainingMs < 60_000} />
+        <span className="pill glass" style={{ whiteSpace: 'nowrap' }}>{q.get('label') ? `${q.get('label')} · ` : ''}{queue?.length ?? '–'} left</span>
+        <button className="pill glass" aria-label="Undo last grade" onClick={onUndo}><IUndo /></button>
       </header>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0,1fr))', gap: 6 }} aria-hidden="true">
         {Array.from({ length: 6 }, (_, i) => {
@@ -116,7 +128,9 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
       </div>
       {queue && queue.length === 0 ? (
         <section className="card" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, textAlign: 'center' }}>
-          <span className="big" style={{ fontSize: 64 }}>All done</span>
+          <EmptyArt kind="done" />
+          <div aria-hidden="true" style={{ position: 'fixed', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>{Array.from({ length: 18 }, (_, i) => <span key={i} className="confetti" style={{ left: `${(i * 41) % 100}%`, background: ['var(--accent)', 'var(--accent-soft)', 'var(--primary)'][i % 3], animationDelay: `${(i % 6) * 80}ms` }} />)}</div>
+          <span className="big" style={{ fontSize: 56 }}>All done</span>
           <p className="muted" style={{ margin: 0 }}>Nothing due right now. Come back later or raise your new-card limit.</p>
           <button className="btn btn-primary" onClick={() => go('/')}>Back to Today</button>
         </section>

@@ -1,12 +1,14 @@
+import type React from 'react'
 import { useEffect, useState } from 'react'
 import { todayStats } from '../core/stats'
 import { avgSeconds, cramKeys, pace, plan } from '../core/insights'
 import { db } from '../core/db'
 import { startDrill } from '../drill'
 import { go, type Settings } from '../settings'
-import { IPlus, IUp } from '../ui/Icons'
+import { IFlame, IPlus, IUp } from '../ui/Icons'
 import MoreMenu from '../ui/MoreMenu'
 import Milestone from '../ui/Milestone'
+import { CountUp } from '../ui/motion'
 import SyncDot from '../ui/SyncDot'
 import { kvGet, kvSet } from '../core/db'
 
@@ -21,6 +23,16 @@ export default function Today({ settings, update }: { settings: Settings; update
       .then(() => undefined)
   }, [settings.newPerDay, settings.focusMin])
   const [milestone, setMilestone] = useState<number>()
+  const [prev, setPrev] = useState<{ streak: number; ripple: boolean; blocksDone: number }>()
+  useEffect(() => {
+    if (!s) return
+    const day = new Date().toDateString()
+    Promise.all([kvGet('lastStreak', 0), kvGet(`rippled:${day}`, false), kvGet(`blocks:${day}`, 0)]).then(([ls, rippled, b]) => {
+      setPrev({ streak: ls, ripple: !rippled && s.doneTodayReviews > 0, blocksDone: b })
+      kvSet('lastStreak', s.streak)
+      if (s.doneTodayReviews > 0) kvSet(`rippled:${day}`, true)
+    })
+  }, [s])
   useEffect(() => {
     if (!s) return
     if (s.due) navigator.setAppBadge?.(s.due).catch(() => undefined); else navigator.clearAppBadge?.().catch(() => undefined)
@@ -51,17 +63,18 @@ export default function Today({ settings, update }: { settings: Settings; update
         </section>
       ) : (
         <>
-          <section className="home-hero" style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}>
+          <section className="home-hero" style={{ background: 'var(--accent)', color: 'var(--on-accent)', position: 'relative', overflow: 'hidden', viewTransitionName: 'hero' } as React.CSSProperties}>
+            <img src="spiral-mark.svg" alt="" aria-hidden="true" className="watermark" />
             <div className="row" style={{ justifyContent: 'space-between' }}>
-              <span className="pill" style={{ background: 'rgba(255,255,255,.45)', padding: '8px 14px', fontSize: 14 }}>{days !== undefined ? `Exam in ${days} days` : 'Study streak'}</span>
+              <span className="pill" style={{ background: 'rgba(255,255,255,.45)', padding: '8px 14px', fontSize: 14 }}><IFlame />{days !== undefined ? `Exam in ${days} days` : 'Study streak'}</span>
               <button className="pill" style={{ background: '#fff', color: '#111', width: 48, height: 48, justifyContent: 'center', padding: 0 }} aria-label="Start a focus block" onClick={() => start(settings.focusMin)}><IUp /></button>
             </div>
             <div>
-              <span className="big" style={{ fontSize: 'clamp(104px, 34vw, 168px)', display: 'block', marginLeft: -6 }}>{s?.streak ?? 0}</span>
+              <span className="big" style={{ fontSize: 'clamp(104px, 34vw, 168px)', display: 'block', marginLeft: -6 }}>{prev ? <CountUp from={Math.min(prev.streak, s?.streak ?? 0)} to={s?.streak ?? 0} /> : (s?.streak ?? 0)}</span>
               <span style={{ fontSize: 20 }}>{(s?.streak ?? 0) === 1 ? 'day in a row' : 'days in a row'}</span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0,1fr))', gap: 6 }}>
-              {week.map((d, i) => <span key={i} aria-label={`${d.label}${d.on ? ' studied' : ''}`} style={{ height: 38, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 500, background: d.today && !d.on ? '#111' : d.on ? '#fff' : 'rgba(255,255,255,.35)', color: d.today && !d.on ? 'var(--accent)' : '#111' }}>{d.on ? '✓' : d.label}</span>)}
+              {week.map((d, i) => <span key={i} className={d.today && d.on && prev?.ripple ? 'ripple' : ''} aria-label={`${d.label}${d.on ? ' studied' : ''}`} style={{ height: 38, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 500, background: d.today && !d.on ? '#111' : d.on ? '#fff' : 'rgba(255,255,255,.35)', color: d.today && !d.on ? 'var(--accent)' : '#111' }}>{d.on ? '✓' : d.label}</span>)}
             </div>
           </section>
 
@@ -73,13 +86,14 @@ export default function Today({ settings, update }: { settings: Settings; update
               </div>
               {s.due + s.newLeft > 0 && (
                 <div aria-hidden="true" style={{ display: 'flex', gap: 6 }}>
-                  {Array.from({ length: Math.min(s.blocks, 8) }, (_, i) => <span key={i} className={i === 0 ? 'hatch' : ''} style={{ flex: 1, height: 8, borderRadius: 4, background: i ? 'var(--soft)' : undefined }} />)}
+                  {Array.from({ length: Math.min((prev?.blocksDone ?? 0) + s.blocks, 8) }, (_, i) => { const done = i < (prev?.blocksDone ?? 0), cur = i === (prev?.blocksDone ?? 0); return <span key={i} className={cur ? 'hatch shimmer' : ''} style={{ flex: 1, height: 8, borderRadius: 4, background: done ? 'var(--primary)' : cur ? undefined : 'var(--soft)', transition: 'background .6s' }} /> })}
                 </div>
               )}
               <div className="row muted" style={{ justifyContent: 'space-between', fontSize: 14 }}>
                 <span>{s.due} {s.due === 1 ? 'review' : 'reviews'} due · {s.newLeft} new</span>
                 <span>{s.blocks} {s.blocks === 1 ? 'block' : 'blocks'}</span>
               </div>
+              {settings.reviewLimit > 0 && s.due > settings.reviewLimit && <span style={{ fontSize: 14, color: 'var(--on-soft)', background: 'var(--accent-soft)', borderRadius: 12, padding: '8px 10px' }}>Backlog: {s.due} due, but your limit is {settings.reviewLimit} a day. Raise it or add a session to catch up.</span>}
               {p?.daysLeft !== undefined && (p.behind
                 ? <span style={{ fontSize: 14, color: 'var(--on-soft)', background: 'var(--accent-soft)', borderRadius: 12, padding: '8px 10px' }}>Behind: new cards finish {fmt(p.finish)}. You need {p.neededPerDay} a day to finish before the exam.</span>
                 : <span className="muted" style={{ fontSize: 14 }}>On pace: new cards finish {fmt(p.finish)}</span>)}

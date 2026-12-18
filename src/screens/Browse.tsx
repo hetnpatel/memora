@@ -1,8 +1,13 @@
 import { useEffect, useState } from 'react'
 import { searchCards, setSuspended, toggleFlag, updateNote, type Hit } from '../core/browse'
+import { cardHistory } from '../core/study'
+import type { RevRow } from '../core/db'
+
+const RATING = ['', 'Again', 'Hard', 'Good', 'Easy']
 import { db } from '../core/db'
 import { go } from '../settings'
 import { IX } from '../ui/Icons'
+import { EmptyArt } from '../ui/motion'
 
 const STATUS: Record<Hit['status'], string> = { new: 'New', review: 'Learning', suspended: 'Suspended' }
 
@@ -10,6 +15,7 @@ const STATUS: Record<Hit['status'], string> = { new: 'New', review: 'Learning', 
 export default function Browse() {
   const [q, setQ] = useState('')
   const [hits, setHits] = useState<Hit[]>()
+  const [hist, setHist] = useState<{ key: string; rows: RevRow[] }>()
   const [edit, setEdit] = useState<{ nid: number; names: string[]; fields: string[] }>()
 
   const run = (text = q) => searchCards(text).then(setHits)
@@ -32,7 +38,7 @@ export default function Browse() {
         <input type="search" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="loop of Henle"
           style={{ padding: '14px 16px', borderRadius: 18, border: '1px solid var(--line)', background: 'var(--card)', fontSize: 17 }} />
       </label>
-      {hits && hits.length === 0 && <p className="muted">No cards match.</p>}
+      {hits && hits.length === 0 && <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: 24 }}><EmptyArt kind="search" /><p className="muted" style={{ margin: 0 }}>No cards match. Try fewer words or a tag.</p></div>}
       <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
         {hits?.map((h) => (
           <li key={h.key} className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -46,8 +52,14 @@ export default function Browse() {
                 <button className="pill" style={{ background: 'var(--soft)', padding: '8px 12px', minHeight: 36 }} onClick={async () => { await toggleFlag(h.key); run() }}>{h.flagged ? 'Unflag' : 'Flag'}</button>
                 <button className="pill" style={{ background: 'var(--soft)', padding: '8px 12px', minHeight: 36 }} onClick={async () => { await setSuspended(h.key, h.status !== 'suspended'); run() }}>{h.status === 'suspended' ? 'Unsuspend' : 'Suspend'}</button>
                 <button className="pill" style={{ background: 'var(--soft)', padding: '8px 12px', minHeight: 36 }} onClick={() => openEdit(h.nid)}>Edit</button>
+                <button className="pill" aria-expanded={hist?.key === h.key} style={{ background: 'var(--soft)', padding: '8px 12px', minHeight: 36 }} onClick={async () => setHist(hist?.key === h.key ? undefined : { key: h.key, rows: await cardHistory(h.key) })}>History</button>
               </span>
             </div>
+            {hist?.key === h.key && (hist.rows.length ? (
+              <ol style={{ margin: 0, padding: 0, listStyle: 'none', fontSize: 13, display: 'flex', flexDirection: 'column', gap: 4 }}>
+                {hist.rows.slice(0, 20).map((r) => <li key={r.id} className="row" style={{ justifyContent: 'space-between' }}><span>{new Date(r.ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span><span style={{ color: r.rating === 1 ? 'var(--on-soft)' : 'var(--text)' }}>{RATING[r.rating]}</span><span className="muted">{Math.round(r.ms / 1000)} s</span></li>)}
+              </ol>
+            ) : <p className="muted" style={{ margin: 0, fontSize: 13 }}>Not reviewed yet.</p>)}
           </li>
         ))}
       </ul>

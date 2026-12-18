@@ -49,7 +49,7 @@ export async function rebuildStates(keys?: string[]): Promise<void> {
   }
 }
 
-export type QueueOpts = { newLimit: number; deck?: string; tag?: string; max?: number }
+export type QueueOpts = { newLimit: number; deck?: string; tag?: string; max?: number; burySiblings?: boolean; reviewLimit?: number; reviewsDoneToday?: number }
 const match = (o: QueueOpts) => (c: CardRow) => (!o.deck || c.deck === o.deck || c.deck.startsWith(o.deck + '::')) && (!o.tag || c.tags.includes(o.tag))
 
 /** Due reviews (oldest first), then up to newLimit new cards in note order. */
@@ -57,7 +57,19 @@ export async function buildQueue(now: Date, o: QueueOpts): Promise<CardRow[]> {
   const due = (await db.cards.where('due').between(1, now.getTime(), true, true).sortBy('due')).filter(match(o))
   const newCards = db.cards.where('[due+newPos]').between([0, Dexie.minKey], [0, Dexie.maxKey])
   const fresh = o.newLimit <= 0 ? [] : (o.deck || o.tag ? newCards.filter(match(o)) : newCards).limit(o.newLimit).toArray()
-  const q = [...due, ...(await fresh)]
+  const dueCapped = o.reviewLimit === undefined ? due : due.slice(0, Math.max(0, o.reviewLimit - (o.reviewsDoneToday ?? 0)))
+  let q = [...dueCapped, ...(await fresh)]
+  if (o.burySiblings) {
+    // Like Anki: one card per note in a session, and none whose sibling you've already seen today.
+    const start = new Date(now); start.setHours(0, 0, 0, 0)
+    const seen = new Set((await db.revlog.where('ts').aboveOrEqual(start.getTime()).toArray()).map((r) => r.cardKey))
+    const seenNotes = new Set([...seen].map((k) => k.split(':')[0]))
+    const used = new Set<number>()
+    q = q.filter((c) => {
+      if (used.has(c.nid) || (seenNotes.has(String(c.nid)) && !seen.has(c.key))) return false
+      used.add(c.nid); return true
+    })
+  }
   return o.max ? q.slice(0, o.max) : q
 }
 
@@ -68,6 +80,7 @@ export async function grade(key: string, rating: Rating, ms: number, now = new D
   if (!row) throw new Error(`No card ${key}`)
   const cur = row.fsrs ? fromJson(row.fsrs) : createEmptyCard(now)
   const next = f.next(cur, now, rating as Grade).card
+  next.due = await balancedDue(next.due, now)
   const id = now.getTime() * 1000 + (seq++ % 1000)
   await db.transaction('rw', db.cards, db.revlog, async () => {
     await db.revlog.put({ id, cardKey: key, rating, ts: now.getTime(), ms, source: 'app', synced: 0 })
@@ -96,6 +109,22 @@ export const stateOf = (row: CardRow): FsrsCard => (row.fsrs ? fromJson(row.fsrs
 
 /** Probability (0–1) the card is still remembered at `now`. */
 export const retrievability = (row: CardRow, now: Date): number => (row.fsrs ? f.get_retrievability(fromJson(row.fsrs), now, false) : 0)
+
+/** Load balancing: for intervals of 3+ days, move the due date up to 10% (at most 7 days) to the lightest nearby day. */
+export async function balancedDue(target: Date, now: Date): Promise<Date> {
+  const D = 86_400_000, days = (target.getTime() - now.getTime()) / D
+  if (days < 3) return target
+  const r = Math.min(7, Math.max(1, Math.round(days * 0.1)))
+  const day0 = new Date(target); day0.setHours(0, 0, 0, 0)
+  let best = 0, bestCount = Infinity
+  for (const off of [0, ...Array.from({ length: r }, (_, i) => [-(i + 1), i + 1]).flat()]) {
+    const lo = day0.getTime() + off * D
+    if (lo + D <= now.getTime() + D) continue
+    const n = await db.cards.where('due').between(lo, lo + D, true, false).count()
+    if (n < bestCount) { best = off; bestCount = n }
+  }
+  return new Date(target.getTime() + best * D)
+}
 
 export function fmtInterval(ms: number): string {
   const m = ms / 60_000, d = ms / 86_400_000

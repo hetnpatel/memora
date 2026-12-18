@@ -14,7 +14,7 @@ export default function CardFrame({ html, css, fontSize = 22, onAccent = false }
   const doc = `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; media-src blob:; style-src 'unsafe-inline'; font-src data:">
 <meta name="color-scheme" content="${dark ? 'dark' : 'light'}">
-<style>:root{color-scheme:${dark ? 'dark' : 'light'}}html,body{margin:0;background:transparent;overflow:hidden;font-family:Inter,system-ui,sans-serif;line-height:1.35}
+<style>:root{color-scheme:${dark ? 'dark' : 'light'}}html,body{margin:0;background:transparent;overflow:hidden;font-family:Inter,system-ui,sans-serif;line-height:1.4;font-feature-settings:'case','calt','cv11';hyphens:auto;text-wrap:pretty;-webkit-font-smoothing:antialiased}sub,sup{line-height:0}
 img{max-width:100%;height:auto;border-radius:12px}.cloze-q{border-bottom:2px dashed currentColor;padding:0 4px}.missing-media{font-size:12px;opacity:.6}
 .io{position:relative;display:inline-block;max-width:100%;line-height:0}.io img{display:block;border-radius:10px}.io-mask{position:absolute;inset:0;width:100%;height:100%}
 .io-active{fill:${cssVar('--accent')};stroke:#111;stroke-width:.004}.io-other{fill:${dark ? '#3A3F48' : '#D6D8DC'};stroke:#111;stroke-width:.003}.io-revealed{fill:none;stroke:${cssVar('--accent')};stroke-width:.008}

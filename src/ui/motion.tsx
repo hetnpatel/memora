@@ -1,0 +1,52 @@
+import { useEffect, useState } from 'react'
+
+export const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** Rolls a number up from `from` to `to` like an odometer. */
+export function CountUp({ from, to, ms = 900 }: { from: number; to: number; ms?: number }) {
+  const [v, setV] = useState(reduced() ? to : from)
+  useEffect(() => {
+    if (reduced() || from === to) { setV(to); return }
+    let raf = 0; const t0 = performance.now()
+    const step = (t: number) => { const k = Math.min(1, (t - t0) / ms); setV(Math.round(from + (to - from) * (1 - (1 - k) ** 3))); if (k < 1) raf = requestAnimationFrame(step) }
+    raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(raf)
+  }, [from, to, ms])
+  return <>{v}</>
+}
+
+/** The folded spiral opens, then fades into the app. Once per visit. */
+export function Splash() {
+  const [show, setShow] = useState(() => { try { return !sessionStorage.getItem('splash') && !reduced() } catch { return false } })
+  useEffect(() => { if (!show) return; try { sessionStorage.setItem('splash', '1') } catch { /* ignore */ } const t = setTimeout(() => setShow(false), 1150); return () => clearTimeout(t) }, [show])
+  if (!show) return null
+  return <div className="splash" aria-hidden="true"><img src="icon.svg" alt="" width={120} height={120} className="unfurl" style={{ borderRadius: 28 }} /></div>
+}
+
+/** Focus timer as a ring with a glowing tip; pulses in the last minute. */
+export function TimerRing({ progress, label, urgent }: { progress: number; label: string; urgent: boolean }) {
+  const r = 15, c = 2 * Math.PI * r, p = Math.min(1, Math.max(0, progress))
+  const a = -Math.PI / 2 + p * 2 * Math.PI
+  return (
+    <span className={`pill glass timer${urgent ? ' pulse' : ''}`} style={{ padding: '6px 14px 6px 6px', gap: 8 }}>
+      <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
+        <circle cx="18" cy="18" r={r} fill="none" stroke="var(--line)" strokeWidth="3.5" />
+        <circle cx="18" cy="18" r={r} fill="none" stroke="var(--accent)" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={`${c * p} ${c}`} transform="rotate(-90 18 18)" />
+        <circle cx={18 + r * Math.cos(a)} cy={18 + r * Math.sin(a)} r="3.2" fill="var(--accent)" className="tip" />
+      </svg>
+      <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 500 }}>{label}</span>
+    </span>
+  )
+}
+
+/** Small line illustrations for empty states. */
+export function EmptyArt({ kind }: { kind: 'done' | 'search' | 'friends' }) {
+  const s = { fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const }
+  return (
+    <svg width="120" height="96" viewBox="0 0 120 96" aria-hidden="true" style={{ color: 'var(--muted)' }}>
+      {kind === 'done' && <><circle cx="60" cy="48" r="30" {...s} stroke="var(--accent)" /><path d="M46 49l10 10 19-21" {...s} stroke="var(--accent)" strokeWidth={4} className="draw" /><path d="M20 22l4 4M100 20l-4 5M98 76l-5-3M22 74l5-4" {...s} /></>}
+      {kind === 'search' && <><circle cx="52" cy="42" r="22" {...s} /><path d="M68 58l18 18" {...s} strokeWidth={4} /><path d="M47 36a6 6 0 1110 5c-3 2-4 3-4 6M53 53v1" {...s} stroke="var(--accent)" /></>}
+      {kind === 'friends' && <><circle cx="44" cy="40" r="12" {...s} /><circle cx="78" cy="40" r="12" {...s} stroke="var(--accent)" /><path d="M24 78c3-12 11-18 20-18s17 6 20 18M58 78c3-12 11-18 20-18s17 6 20 18" {...s} /></>}
+    </svg>
+  )
+}

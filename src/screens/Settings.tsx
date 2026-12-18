@@ -1,9 +1,17 @@
+import { useEffect, useState } from 'react'
+import { listDecks } from '../core/study'
 import { go, type Mode, type Palette, type Settings } from '../settings'
 
 /** Width that fits the chosen option, so the arrow sits right after the text. */
 const fit = (label: string) => `calc(${label.length * 0.6}em + 50px)`
 
-const PALETTES: [Palette, string, string][] = [['citrus', 'Citrus', '#FF9F1C'], ['sage', 'Sage', '#A8D5A2'], ['ocean', 'Ocean', '#6EC3DE']]
+const PALETTES: [Palette, string, string][] = [['citrus', 'Citrus', '#FF9F1C'], ['sage', 'Sage', '#A8D5A2'], ['ocean', 'Ocean', '#6EC3DE'], ['midnight', 'Midnight', '#8D9BFF'], ['sakura', 'Sakura', '#F4A3B8'], ['clay', 'Clay', '#DB8A62']]
+const toggle = (label: string, on: boolean, set: (v: boolean) => void, hint?: string) => (
+  <label className="row" style={{ justifyContent: 'space-between', gap: 12 }}>
+    <span>{label}{hint && <span className="muted" style={{ display: 'block', fontSize: 13 }}>{hint}</span>}</span>
+    <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} style={{ width: 24, height: 24, flex: 'none', accentColor: 'var(--accent)' }} />
+  </label>
+)
 import { IX } from '../ui/Icons'
 import SyncPanel from './SyncPanel'
 import FsrsPanel from './FsrsPanel'
@@ -19,6 +27,8 @@ const num = (label: string, value: number, min: number, max: number, set: (n: nu
 )
 
 export default function SettingsScreen({ settings: s, update }: { settings: Settings; update: (p: Partial<Settings>) => void }) {
+  const [decks, setDecks] = useState<{ deck: string; cards: number }[]>([])
+  useEffect(() => { listDecks().then(setDecks) }, [])
   return (
     <main className="page" style={{ maxWidth: 640 }}>
       <header className="row" style={{ justifyContent: 'space-between' }}>
@@ -32,7 +42,7 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
         </label>
         <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <legend style={{ padding: 0, marginBottom: 8 }}>Color palette</legend>
-          <div className="row">
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 8 }}>
             {PALETTES.map(([id, label, hex]) => (
               <label key={id} className="pill" style={{ flex: 1, justifyContent: 'center', cursor: 'pointer', background: s.palette === id ? 'var(--primary)' : 'var(--soft)', color: s.palette === id ? 'var(--on-primary)' : 'var(--text)' }}>
                 <input type="radio" name="palette" value={id} checked={s.palette === id} onChange={() => update({ palette: id })} style={{ position: 'absolute', opacity: 0, width: 1, height: 1 }} />
@@ -44,6 +54,17 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
         {num('Focus block (min)', s.focusMin, 5, 90, (n) => update({ focusMin: n }))}
         {num('Break (min)', s.breakMin, 1, 30, (n) => update({ breakMin: n }))}
         {num('New cards per day', s.newPerDay, 0, 500, (n) => update({ newPerDay: n }))}
+        {num('Review limit per day (0 = none)', s.reviewLimit, 0, 5000, (n) => update({ reviewLimit: n }))}
+        <label className="row" style={{ justifyContent: 'space-between' }}>
+          <span>Study deck</span>
+          <select value={s.deck} onChange={(e) => update({ deck: e.target.value })} className="select" style={{ maxWidth: '55%' }}>
+            <option value="">All decks</option>
+            {decks.map((d) => <option key={d.deck} value={d.deck}>{d.deck.replaceAll('::', ' › ')} ({d.cards})</option>)}
+          </select>
+        </label>
+        {toggle('Bury related cards', s.bury, (v) => update({ bury: v }), 'One card per note a day, like Anki')}
+        {toggle('Reverse basic cards', s.reverse, (v) => update({ reverse: v }), 'Every other review shows the back first')}
+        {toggle('Sound cues', s.sounds, (v) => update({ sounds: v }), 'Soft click on flip, chime when a block ends')}
         <label className="row" style={{ justifyContent: 'space-between' }}>
           <span>Review style</span>
           <select value={s.mode} onChange={(e) => update({ mode: e.target.value as Mode })} className="select" style={{ width: fit({ glance: 'Glance', classic: 'Classic', audio: 'Hands-free' }[s.mode]) }}>

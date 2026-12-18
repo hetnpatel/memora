@@ -15,8 +15,12 @@ export type CardView = { key: string; q: string; a: string; css: string; typeAns
 const clean = (h: string) => h.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+=("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
 
 /** Loads a card's note/model, resolves its media to object URLs, and renders both sides. */
-export async function loadCard(c: CardRow): Promise<CardView> {
-  const [note, model] = await Promise.all([db.notes.get(c.nid), db.models.get(c.mid)])
+export async function loadCard(c: CardRow, opts: { reverse?: boolean } = {}): Promise<CardView> {
+  const [note, found] = await Promise.all([db.notes.get(c.nid), db.models.get(c.mid)])
+  // Reverse mode: basic cards show the back first on every other review.
+  const model = found && opts.reverse && found.type === 0 && found.tmpls.length === 1 && found.flds.length >= 2 && c.reps % 2 === 1 && note?.fields[1]
+    ? { ...found, tmpls: [{ name: 'Reverse', qfmt: `{{${found.flds[1]}}}`, afmt: `{{FrontSide}}<hr id=answer>{{${found.flds[0]}}}` }] }
+    : found
   if (!note || !model) return { key: c.key, q: '<p>Card data missing</p>', a: '', css: '', tags: c.tags, isNew: !c.fsrs }
   const names = new Set<string>()
   for (const fld of note.fields) for (const m of fld.matchAll(NAMES)) names.add(safeDecode(m[1] ?? m[2]))

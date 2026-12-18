@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 
 export type Mode = 'glance' | 'classic' | 'audio'
-export type Palette = 'citrus' | 'sage' | 'ocean'
-export type Settings = { theme: 'light' | 'dark'; palette: Palette; ambient: 'off' | 'brown' | 'rain'; focusMin: number; breakMin: number; newPerDay: number; mode: Mode; examDate: string }
-const DEFAULTS: Settings = { theme: 'light', palette: 'citrus', ambient: 'off', focusMin: 25, breakMin: 5, newPerDay: 20, mode: 'glance', examDate: '' }
+export type Palette = 'citrus' | 'sage' | 'ocean' | 'midnight' | 'sakura' | 'clay'
+export type Settings = { theme: 'light' | 'dark'; palette: Palette; ambient: 'off' | 'brown' | 'rain'; reverse: boolean; bury: boolean; reviewLimit: number; deck: string; sounds: boolean; focusMin: number; breakMin: number; newPerDay: number; mode: Mode; examDate: string }
+const DEFAULTS: Settings = { theme: 'light', palette: 'citrus', ambient: 'off', reverse: false, bury: true, reviewLimit: 0, deck: '', sounds: true, focusMin: 25, breakMin: 5, newPerDay: 20, mode: 'glance', examDate: '' }
 
 export function loadSettings(): Settings {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('settings') ?? '{}') } } catch { return DEFAULTS }
@@ -33,4 +33,12 @@ export function useRoute(): [string, URLSearchParams] {
   const [path, q = ''] = h.split('?')
   return [path, new URLSearchParams(q)]
 }
-export const go = (to: string) => { location.hash = to }
+export const go = (to: string) => {
+  const d = document as Document & { startViewTransition?: (cb: () => Promise<void>) => unknown }
+  if (!d.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { location.hash = to; return }
+  d.startViewTransition(() => new Promise<void>((done) => {
+    addEventListener('hashchange', () => requestAnimationFrame(() => done()), { once: true })
+    location.hash = to
+    setTimeout(done, 300)
+  }))
+}
