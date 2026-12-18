@@ -3,11 +3,11 @@ import { todayStats } from '../core/stats'
 import { avgSeconds, cramKeys, pace, plan } from '../core/insights'
 import { db } from '../core/db'
 import { startDrill } from '../drill'
-import { go, type Mode, type Settings } from '../settings'
-import { IChart, IGear, IMoon, IPlus, ISun, IUp } from '../ui/Icons'
+import { go, type Settings } from '../settings'
+import { IPlus, IUp } from '../ui/Icons'
+import MoreMenu from '../ui/MoreMenu'
 
 type S = Awaited<ReturnType<typeof todayStats>> & { minutes: number; blocks: number; newRemaining: number }
-const MODES: [Mode, string][] = [['glance', 'Glance'], ['classic', 'Classic'], ['audio', 'Audio']]
 
 export default function Today({ settings, update }: { settings: Settings; update: (p: Partial<Settings>) => void }) {
   const [s, setS] = useState<S>()
@@ -27,16 +27,11 @@ export default function Today({ settings, update }: { settings: Settings; update
   const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return { label: d.toLocaleDateString(undefined, { weekday: 'narrow' }), on: studied(6 - i), today: i === 6 } })
 
   return (
-    <main className="page">
+    <main className="page" style={{ paddingBottom: 110 }}>
       <header className="row" style={{ justifyContent: 'space-between' }}>
         <div>
           <p className="muted" style={{ margin: 0, fontSize: 14 }}>{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'short', day: 'numeric' })}</p>
           <h1 style={{ margin: '2px 0 0', fontSize: 28, fontWeight: 400, letterSpacing: '-.02em', whiteSpace: 'nowrap' }}>{hello}</h1>
-        </div>
-        <div className="row">
-          <button className="pill btn-soft" aria-label="Insights" style={{ width: 44, height: 44, padding: 0, justifyContent: 'center' }} onClick={() => go('/insights')}><IChart /></button>
-          <button className="pill btn-primary" aria-label="Toggle dark mode" style={{ width: 44, height: 44, padding: 0, justifyContent: 'center' }} onClick={() => update({ theme: settings.theme === 'light' ? 'dark' : 'light' })}>{settings.theme === 'light' ? <IMoon /> : <ISun />}</button>
-          <button className="pill btn-soft" aria-label="Settings" style={{ width: 44, height: 44, padding: 0, justifyContent: 'center' }} onClick={() => go('/settings')}><IGear /></button>
         </div>
       </header>
 
@@ -88,15 +83,10 @@ export default function Today({ settings, update }: { settings: Settings; update
             <button className="btn btn-primary" style={{ minHeight: 68 }} onClick={() => start(settings.focusMin)}>Start {settings.focusMin}-min focus block</button>
           </section>
 
-          <section className="row" role="radiogroup" aria-label="Review style" style={{ background: 'var(--card)', borderRadius: 999, padding: 6 }}>
-            {MODES.map(([m, label]) => (
-              <button key={m} role="radio" aria-checked={settings.mode === m} className="pill" style={{ flex: 1, justifyContent: 'center', whiteSpace: 'nowrap', background: settings.mode === m ? 'var(--primary)' : 'transparent', color: settings.mode === m ? 'var(--on-primary)' : 'var(--text)' }} onClick={() => update({ mode: m })}>{label}</button>
-            ))}
-          </section>
-          <button className="btn btn-soft" onClick={() => go('/import')}><IPlus /> Import another deck</button>
           </div>
         </div>
       )}
+      <MoreMenu settings={settings} update={update} />
     </main>
   )
 }
