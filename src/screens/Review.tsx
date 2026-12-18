@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { loadCard, type CardView } from '../core/cardview'
 import type { CardRow, Rating } from '../core/db'
 import { usePomodoro } from '../core/pomodoro'
-import { buildQueue, grade, previewIntervals, undoLast } from '../core/scheduler'
+import { buildQueue, grade, previewIntervals, undoRev } from '../core/scheduler'
 import { bumpNewToday, todayStats } from '../core/stats'
 import { stopListening, stopSpeech } from '../core/speech'
 import { db } from '../core/db'
@@ -12,7 +12,7 @@ import { drillKeys } from '../drill'
 import { IUndo, IX } from '../ui/Icons'
 import { EmptyArt, TimerRing } from '../ui/motion'
 import { cue } from '../core/cues'
-import { kvGet, kvSet } from '../core/db'
+import { dayKey, kvGet, kvSet } from '../core/db'
 import Glance from './modes/Glance'
 import Classic from './modes/Classic'
 import Audio from './modes/Audio'
@@ -40,7 +40,7 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
   useEffect(() => {
     if (lastPhase.current === 'focus' && pomo.phase === 'break') {
       cue('chime')
-      if (min >= settings.focusMin) { const k = `blocks:${new Date().toDateString()}`; kvGet(k, 0).then((n) => kvSet(k, n + 1)) }
+      if (min >= settings.focusMin) { const k = `blocks:${dayKey(new Date())}`; kvGet(k, 0).then((n) => kvSet(k, n + 1)) }
     }
     lastPhase.current = pomo.phase
   }, [pomo.phase]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -52,8 +52,8 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
 
   const refill = useCallback(async () => {
     if (q.get('drill')) { setQueue(((await db.cards.bulkGet(drillKeys())).filter(Boolean) as CardRow[]).filter((c) => c.due !== -1)); return }
-    const s = await todayStats(settings.newPerDay)
-    setQueue(await buildQueue(new Date(), { newLimit: s.newLeft, max: 500, burySiblings: settings.bury, reviewLimit: settings.reviewLimit || undefined, reviewsDoneToday: s.doneToday, deck: settings.deck || undefined }))
+    const s = await todayStats(settings.newPerDay, new Date(), { deck: settings.deck || undefined })
+    setQueue(await buildQueue(new Date(), { newLimit: s.newLeft, max: 500, burySiblings: settings.bury, reviewLimit: settings.reviewLimit || undefined, reviewsDoneToday: s.reviewsDoneToday, deck: settings.deck || undefined }))
   }, [settings.newPerDay, q])
 
   useEffect(() => { refill(); pomo.dispatch({ type: 'start', now: Date.now() }); return () => { stopSpeech(); stopListening(); dispatchEvent(new Event('memora:session-end')) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -73,7 +73,10 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
     busy.current = true
     try {
       const ms = Math.min(Date.now() - shownAt.current, 120_000)
-      const { due } = await grade(c.key, r, ms)
+      const { due, id } = await grade(c.key, r, ms)
+      undoStack.current.push({ id, rating: r, ms, tags: card.tags })
+      setSeq((n) => n + 1)
+      setCard(undefined) // never flash (or read aloud) the card just graded
       if (card.isNew) await bumpNewToday()
       navigator.vibrate?.(8)
       pomo.dispatch({ type: 'record', rating: r, ms, tags: card.tags })
@@ -84,9 +87,17 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
     } finally { busy.current = false }
   }, [queue, card, pomo])
 
+  // Undo steps back through this session's grades only, and rolls back the block stats with them.
+  const undoStack = useRef<{ id: number; rating: number; ms: number; tags: string[] }[]>([])
+  const [seq, setSeq] = useState(0)
   const onUndo = async () => {
-    const last = await undoLast()
+    const top = undoStack.current.pop()
+    if (!top) return
+    const last = await undoRev(top.id)
     if (!last) return
+    pomo.dispatch({ type: 'unrecord', rating: top.rating, ms: top.ms, tags: top.tags })
+    setRatings((x) => x.slice(0, -1))
+    setSeq((n) => n + 1)
     if (last.synced) unsyncReview(last.id).catch(() => undefined)
     const key = last.cardKey
     const row = await db.cards.get(key)
@@ -135,7 +146,7 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
           <button className="btn btn-primary" onClick={() => go('/')}>Back to Today</button>
         </section>
       ) : card ? (
-        <Body key={card.key + (queue?.length ?? 0)} card={card} intervals={intervals} onGrade={onGrade} timer={timer} left={queue?.length ?? 0} />
+        <Body key={`${card.key}:${seq}`} card={card} intervals={intervals} onGrade={onGrade} timer={timer} left={queue?.length ?? 0} />
       ) : <p className="muted">Loading…</p>}
     </main>
   )

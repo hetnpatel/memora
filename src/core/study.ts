@@ -4,14 +4,17 @@ import { topicOf } from './insights'
 const D = 86_400_000
 export type CustomOpts = { decks?: string[]; topics?: string[]; flagged?: boolean; missedDays?: number; limit?: number }
 
+/** Pure filter, so a screen can load cards once and re-filter instantly on every tap. */
+export function filterCustom(rows: CardRow[], o: CustomOpts, missed?: Set<string>): string[] {
+  const inDeck = (c: CardRow) => !o.decks?.length || o.decks.some((d) => c.deck === d || c.deck.startsWith(d + '::'))
+  return rows.filter((c) => c.due !== -1 && inDeck(c) && (!o.flagged || !!c.flagged) && (!o.missedDays || !!missed?.has(c.key)) && (!o.topics?.length || o.topics.includes(topicOf(c.tags))))
+    .sort((a, b) => (a.due || Infinity) - (b.due || Infinity) || a.newPos - b.newPos).slice(0, o.limit ?? 200).map((c) => c.key)
+}
+export const missedSince = async (days: number) => new Set((await db.revlog.where('ts').above(Date.now() - days * D).filter((r) => r.rating === 1).toArray()).map((r) => r.cardKey))
+
 /** Cards matching every chosen filter (suspended cards excluded), most overdue first. */
 export async function customKeys(o: CustomOpts): Promise<string[]> {
-  const missed = o.missedDays
-    ? new Set((await db.revlog.where('ts').above(Date.now() - o.missedDays * D).filter((r) => r.rating === 1).toArray()).map((r) => r.cardKey))
-    : undefined
-  const inDeck = (c: CardRow) => !o.decks?.length || o.decks.some((d) => c.deck === d || c.deck.startsWith(d + '::'))
-  const rows = await db.cards.filter((c) => c.due !== -1 && inDeck(c) && (!o.flagged || !!c.flagged) && (!missed || missed.has(c.key)) && (!o.topics?.length || o.topics.includes(topicOf(c.tags)))).toArray()
-  return rows.sort((a, b) => (a.due || Infinity) - (b.due || Infinity) || a.newPos - b.newPos).slice(0, o.limit ?? 200).map((c) => c.key)
+  return filterCustom(await db.cards.toArray(), o, o.missedDays ? await missedSince(o.missedDays) : undefined)
 }
 
 export async function listDecks(): Promise<{ deck: string; cards: number }[]> {

@@ -5,7 +5,7 @@ type Stats = { cards: number; correct: number; ms: number; tags: Record<string, 
 export type PomoState = { cfg: PomoCfg; phase: 'idle' | 'focus' | 'break'; endsAt: number; block: number; stats: Stats; last?: Stats }
 export type PomoAction =
   | { type: 'start' | 'tick' | 'skip'; now: number }
-  | { type: 'record'; rating: number; ms: number; tags: string[] }
+  | { type: 'record' | 'unrecord'; rating: number; ms: number; tags: string[] }
 
 const empty = (): Stats => ({ cards: 0, correct: 0, ms: 0, tags: {} })
 export const initPomodoro = (cfg: PomoCfg): PomoState => ({ cfg, phase: 'idle', endsAt: 0, block: 1, stats: empty() })
@@ -24,6 +24,11 @@ export function pomodoroReducer(s: PomoState, a: PomoAction): PomoState {
       if (s.phase === 'focus') return brk(s, a.now)
       if (s.phase === 'break') return focus(s, a.now, s.block + 1)
       return focus(s, a.now)
+    case 'unrecord': {
+      const st = s.stats, ok = a.rating > 1 ? 1 : 0, tags = { ...st.tags }
+      for (const t of a.tags) { const [c, n] = tags[t] ?? [0, 0]; if (n <= 1) delete tags[t]; else tags[t] = [c - ok, n - 1] }
+      return { ...s, stats: { cards: Math.max(0, st.cards - 1), correct: Math.max(0, st.correct - ok), ms: Math.max(0, st.ms - a.ms), tags } }
+    }
     case 'record': {
       const st = s.stats, ok = a.rating > 1 ? 1 : 0, tags = { ...st.tags }
       for (const t of a.tags) { const [c, n] = tags[t] ?? [0, 0]; tags[t] = [c + ok, n + 1] }

@@ -40,6 +40,12 @@ export default function MoreMenu({ settings, update }: { settings: Settings; upd
     return () => removeEventListener('keydown', k)
   }, [open, fan])
 
+  useEffect(() => {
+    if (!adding) return
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setAdding(false) }
+    addEventListener('keydown', k)
+    return () => removeEventListener('keydown', k)
+  }, [adding])
   const nav = (to: string) => { setOpen(false); go(to) }
   const dark = settings.theme === 'dark'
   const current = MODES.find(([m]) => m === settings.mode) ?? MODES[0]
@@ -102,7 +108,7 @@ export default function MoreMenu({ settings, update }: { settings: Settings; upd
       {adding && (
         <div className="more-scrim" style={{ zIndex: 35, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }} onClick={(e) => e.target === e.currentTarget && setAdding(false)}>
           <form role="dialog" aria-label="Quick add a card" className="card" style={{ width: '100%', maxWidth: 560, borderRadius: '28px 28px 0 0', padding: 22, display: 'flex', flexDirection: 'column', gap: 12 }}
-            onSubmit={async (e) => { e.preventDefault(); await addCard(front.trim(), back.trim()); setFront(''); setBack(''); setAdding(false); setToast('Added to My cards'); setTimeout(() => setToast(undefined), 2200) }}>
+            onSubmit={async (e) => { e.preventDefault(); if (!front.trim()) return; await addCard(front.trim(), back.trim()); setFront(''); setBack(''); setAdding(false); setToast('Added to My cards'); setTimeout(() => setToast(undefined), 2200) }}>
             <h2 style={{ margin: 0, fontSize: 20, fontWeight: 500 }}>Quick add</h2>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}><span className="muted" style={{ fontSize: 13 }}>Front</span>
               <textarea required autoFocus rows={2} value={front} onChange={(e) => setFront(e.target.value)} placeholder="Pathoma ch. 4: what causes nutmeg liver?" style={{ padding: 12, borderRadius: 14, border: '1px solid var(--line)', background: 'var(--soft)', fontSize: 16, resize: 'vertical' }} /></label>

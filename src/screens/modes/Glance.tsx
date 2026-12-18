@@ -15,10 +15,13 @@ export default function Glance({ card, onGrade }: ModeProps) {
   const press = useRef<number>(0)
   const [fly, setFly] = useState(0)
   const flip = () => { if (!flipped) cue('flip'); setFlipped(true) }
-  const send = (r: 1 | 2 | 3 | 4, dir: number) => { setFly(dir); setTimeout(() => onGrade(r), 170) }
+  const flyTimer = useRef<number>(0)
+  useEffect(() => () => clearTimeout(flyTimer.current), [])
+  const send = (r: 1 | 2 | 3 | 4, dir: number) => { if (fly) return; setFly(dir); flyTimer.current = window.setTimeout(() => onGrade(r), 170) }
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return // let buttons handle their own activation
       if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flip() }
       else if (flipped && (e.key === 'ArrowLeft' || e.key === '1')) onGrade(1)
       else if (flipped && (e.key === 'ArrowRight' || e.key === '3')) onGrade(3)
@@ -62,9 +65,9 @@ export default function Glance({ card, onGrade }: ModeProps) {
       <div className="grid2">
         <button className="btn hatchg" style={{ minHeight: 76, color: 'var(--text)' }} disabled={!flipped} onClick={() => send(1, -1)}>← Missed</button>
         <button className="btn btn-primary" style={{ minHeight: 76 }} disabled={!flipped}
-          onPointerDown={() => { press.current = window.setTimeout(() => { press.current = -1; onGrade(4) }, 550) }}
-          onPointerUp={() => { if (press.current !== -1) { clearTimeout(press.current); onGrade(3) } }}
-          onPointerLeave={() => press.current > 0 && clearTimeout(press.current)}>Got it <span style={{ color: 'var(--accent)' }}>→</span></button>
+          onPointerDown={() => { press.current = window.setTimeout(() => { press.current = -1; navigator.vibrate?.(20); send(4, 1) }, 550) }}
+          onPointerLeave={() => press.current > 0 && clearTimeout(press.current)}
+          onClick={() => { if (press.current === -1) { press.current = 0; return } clearTimeout(press.current); send(3, 1) }}>Got it <span style={{ color: 'var(--accent)' }}>→</span></button>
       </div>
     </>
   )

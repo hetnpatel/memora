@@ -9,6 +9,14 @@ const hit = (c: CardRow, fields: string[]): Hit => ({
   status: c.suspended ? 'suspended' : c.fsrs ? 'review' : 'new',
 })
 
+/** Lower-cased plain text per note, built once per session and kept current on edits. */
+let textCache: Map<number, string> | undefined
+async function noteText(): Promise<Map<number, string>> {
+  if (textCache && textCache.size !== (await db.notes.count())) textCache = undefined // a deck was imported or a card added
+  if (!textCache) { const m = new Map<number, string>(); await db.notes.each((n) => m.set(n.id, n.fields.map((f) => stripHtml(f).toLowerCase()).join('\n'))); textCache = m }
+  return textCache
+}
+
 /** Text search over note fields, or `tag:x` over tags (case-insensitive). The word "suspended" lists suspended cards. */
 export async function searchCards(query: string, limit = 50): Promise<Hit[]> {
   const q = query.trim().toLowerCase()
@@ -17,7 +25,8 @@ export async function searchCards(query: string, limit = 50): Promise<Hit[]> {
   if (q === 'suspended') cards = await db.cards.filter((c) => !!c.suspended).limit(limit).toArray()
   else if (q.startsWith('tag:')) { const t = q.slice(4); cards = await db.cards.filter((c) => c.tags.some((x) => x.toLowerCase().includes(t))).limit(limit).toArray() }
   else {
-    const nids = await db.notes.filter((n) => n.fields.some((f) => stripHtml(f).toLowerCase().includes(q))).limit(limit).primaryKeys()
+    const nids: number[] = []
+    for (const [id, text] of await noteText()) { if (text.includes(q)) { nids.push(id); if (nids.length >= limit) break } }
     cards = await db.cards.where('nid').anyOf(nids).toArray()
   }
   const notes = new Map((await db.notes.bulkGet([...new Set(cards.map((c) => c.nid))])).filter(Boolean).map((n) => [n!.id, n!.fields]))
@@ -34,4 +43,7 @@ export async function toggleFlag(key: string): Promise<void> {
   if (c) await db.cards.put({ ...c, flagged: !c.flagged })
 }
 /** Edits stay on this device; re-importing the deck from Anki replaces them. */
-export const updateNote = (nid: number, fields: string[]) => db.notes.update(nid, { fields })
+export async function updateNote(nid: number, fields: string[]) {
+  await db.notes.update(nid, { fields })
+  textCache?.set(nid, fields.map((f) => stripHtml(f).toLowerCase()).join('\n'))
+}

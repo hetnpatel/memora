@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { customKeys, listDecks, listTopics } from '../core/study'
+import { filterCustom, listDecks, listTopics, missedSince } from '../core/study'
+import { db, type CardRow } from '../core/db'
 import { startDrill } from '../drill'
 import { go } from '../settings'
 import { IX } from '../ui/Icons'
@@ -15,8 +16,10 @@ export default function Custom() {
   const [flagged, setFlagged] = useState(false)
   const [missed, setMissed] = useState(false)
   const [keys, setKeys] = useState<string[]>([])
-  useEffect(() => { listDecks().then(setDecks); listTopics().then(setTopics) }, [])
-  useEffect(() => { customKeys({ decks: d, topics: t, flagged, missedDays: missed ? 7 : undefined }).then(setKeys) }, [d, t, flagged, missed])
+  const [rows, setRows] = useState<CardRow[]>([])
+  const [missedSet, setMissedSet] = useState<Set<string>>(new Set())
+  useEffect(() => { listDecks().then(setDecks); listTopics().then(setTopics); db.cards.toArray().then(setRows); missedSince(7).then(setMissedSet) }, [])
+  useEffect(() => { setKeys(filterCustom(rows, { decks: d, topics: t, flagged, missedDays: missed ? 7 : undefined }, missedSet)) }, [rows, missedSet, d, t, flagged, missed])
   const flip = (xs: string[], x: string) => (xs.includes(x) ? xs.filter((y) => y !== x) : [...xs, x])
 
   return (

@@ -1,4 +1,4 @@
-import { fsrs, createEmptyCard, type Card as FsrsCard, type Grade } from 'ts-fsrs'
+import { fsrs, createEmptyCard, State, type Card as FsrsCard, type Grade } from 'ts-fsrs'
 import Dexie from 'dexie'
 import { db, dayKey, kvGet, kvSet, type CardRow, type Rating, type RevRow } from './db'
 
@@ -9,7 +9,8 @@ export function configureScheduler(p: { w?: number[]; retention?: number }) {
   f = fsrs({ enable_fuzz: false, ...(p.w?.length ? { w: p.w } : {}), ...(p.retention ? { request_retention: p.retention } : {}) })
 }
 
-const bump = async (ts: number, by: number) => { const k = `day:${dayKey(ts)}`; await kvSet(k, Math.max(0, (await kvGet(k, 0)) + by)) }
+const bumpKey = async (k: string, by: number) => kvSet(k, Math.max(0, (await kvGet(k, 0)) + by))
+const bump = (ts: number, by: number) => bumpKey(`day:${dayKey(ts)}`, by)
 
 const toJson = (c: FsrsCard) => JSON.stringify(c)
 const fromJson = (s: string): FsrsCard => {
@@ -24,17 +25,22 @@ export function stateFromLog(revs: Pick<RevRow, 'ts' | 'rating'>[]): FsrsCard {
   return c
 }
 
-function apply(row: CardRow, c: FsrsCard | undefined): CardRow {
-  if (!c) return { ...row, fsrs: undefined, due: row.suspended ? -1 : 0, reps: 0, lapses: 0 }
-  return { ...row, fsrs: toJson(c), due: row.suspended ? -1 : c.due.getTime(), reps: c.reps, lapses: c.lapses }
+/** Writes FSRS state onto a card row. A load-balancing shift is kept only while the review it was made for is still the latest. */
+function apply(row: CardRow, c: FsrsCard | undefined, lastId?: number): CardRow {
+  if (!c) return { ...row, fsrs: undefined, due: row.suspended ? -1 : 0, reps: 0, lapses: 0, dueShift: undefined, shiftFor: undefined }
+  const keep = lastId !== undefined && row.shiftFor === lastId
+  const shift = keep ? row.dueShift ?? 0 : 0
+  return { ...row, fsrs: toJson(c), due: row.suspended ? -1 : c.due.getTime() + shift, reps: c.reps, lapses: c.lapses, dueShift: keep ? row.dueShift : undefined, shiftFor: keep ? row.shiftFor : undefined }
 }
 
 /** Recomputes cached state for the given cards (all cards when omitted) from the review log. */
 export async function rebuildStates(keys?: string[]): Promise<void> {
   const state = new Map<string, FsrsCard>()
+  const lastId = new Map<string, number>()
   const step = (r: RevRow) => {
     const cur: FsrsCard = state.get(r.cardKey) ?? createEmptyCard(new Date(r.ts))
     state.set(r.cardKey, f.next(cur, new Date(r.ts), r.rating as Grade).card)
+    lastId.set(r.cardKey, r.id)
   }
   if (keys && keys.length < 2000) {
     for (const k of keys) await db.revlog.where('[cardKey+ts]').between([k, Dexie.minKey], [k, Dexie.maxKey]).each(step)
@@ -45,7 +51,7 @@ export async function rebuildStates(keys?: string[]): Promise<void> {
   const all = keys ?? (await db.cards.toCollection().primaryKeys())
   for (let i = 0; i < all.length; i += 1000) {
     const rows = (await db.cards.bulkGet(all.slice(i, i + 1000))).filter(Boolean) as CardRow[]
-    await db.cards.bulkPut(rows.map((row) => apply(row, state.get(row.key))))
+    await db.cards.bulkPut(rows.map((row) => apply(row, state.get(row.key), lastId.get(row.key))))
   }
 }
 
@@ -75,26 +81,36 @@ export async function buildQueue(now: Date, o: QueueOpts): Promise<CardRow[]> {
 
 let seq = 0
 /** Records a review, updates the card, returns its next due time. */
-export async function grade(key: string, rating: Rating, ms: number, now = new Date()): Promise<{ due: number }> {
+export async function grade(key: string, rating: Rating, ms: number, now = new Date()): Promise<{ due: number; id: number }> {
   const row = await db.cards.get(key)
   if (!row) throw new Error(`No card ${key}`)
   const cur = row.fsrs ? fromJson(row.fsrs) : createEmptyCard(now)
   const next = f.next(cur, now, rating as Grade).card
-  next.due = await balancedDue(next.due, now)
+  const raw = next.due.getTime()
+  const due = (await balancedDue(next.due, now)).getTime()
   const id = now.getTime() * 1000 + (seq++ % 1000)
+  const wasReview = !!row.fsrs && cur.state === State.Review // only true reviews count toward the daily review limit
   await db.transaction('rw', db.cards, db.revlog, async () => {
-    await db.revlog.put({ id, cardKey: key, rating, ts: now.getTime(), ms, source: 'app', synced: 0 })
-    await db.cards.put(apply(row, next))
+    await db.revlog.put({ id, cardKey: key, rating, ts: now.getTime(), ms, source: 'app', synced: 0, ...(wasReview ? { wasReview: 1 as const } : {}) })
+    await db.cards.put(apply({ ...row, dueShift: due - raw, shiftFor: id }, next, id))
   })
   await bump(now.getTime(), 1)
-  return { due: next.due.getTime() }
+  if (wasReview) await bumpKey(`rev:${dayKey(now)}`, 1)
+  return { due, id }
 }
 
 /** Removes the most recent in-app review and restores that card. Returns the removed review. */
 export async function undoLast(): Promise<RevRow | undefined> {
   const last = await db.revlog.where('ts').above(0).reverse().filter((r) => r.source === 'app').first()
+  return last ? undoRev(last.id) : undefined
+}
+
+/** Removes one specific review and restores its card and today's counters. */
+export async function undoRev(id: number): Promise<RevRow | undefined> {
+  const last = await db.revlog.get(id)
   if (!last) return
   await db.revlog.delete(last.id)
+  if (last.wasReview) await bumpKey(`rev:${dayKey(last.ts)}`, -1)
   await rebuildStates([last.cardKey])
   await bump(last.ts, -1)
   if ((await db.revlog.where('cardKey').equals(last.cardKey).count()) === 0) {
@@ -115,15 +131,17 @@ export async function balancedDue(target: Date, now: Date): Promise<Date> {
   const D = 86_400_000, days = (target.getTime() - now.getTime()) / D
   if (days < 3) return target
   const r = Math.min(7, Math.max(1, Math.round(days * 0.1)))
-  const day0 = new Date(target); day0.setHours(0, 0, 0, 0)
+  const dayAt = (off: number) => { const d = new Date(target); d.setDate(d.getDate() + off); return d } // calendar days, so DST can't drift the time
+  const tomorrow = new Date(now); tomorrow.setHours(0, 0, 0, 0); tomorrow.setDate(tomorrow.getDate() + 1)
   let best = 0, bestCount = Infinity
   for (const off of [0, ...Array.from({ length: r }, (_, i) => [-(i + 1), i + 1]).flat()]) {
-    const lo = day0.getTime() + off * D
-    if (lo + D <= now.getTime() + D) continue
-    const n = await db.cards.where('due').between(lo, lo + D, true, false).count()
+    const lo = dayAt(off); lo.setHours(0, 0, 0, 0)
+    const hi = new Date(lo); hi.setDate(hi.getDate() + 1)
+    if (lo < tomorrow) continue
+    const n = await db.cards.where('due').between(lo.getTime(), hi.getTime(), true, false).count()
     if (n < bestCount) { best = off; bestCount = n }
   }
-  return new Date(target.getTime() + best * D)
+  return dayAt(best)
 }
 
 export function fmtInterval(ms: number): string {

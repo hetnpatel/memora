@@ -10,7 +10,7 @@ import MoreMenu from '../ui/MoreMenu'
 import Milestone from '../ui/Milestone'
 import { CountUp } from '../ui/motion'
 import SyncDot from '../ui/SyncDot'
-import { kvGet, kvSet } from '../core/db'
+import { dayKey, kvGet, kvSet } from '../core/db'
 
 type S = Awaited<ReturnType<typeof todayStats>> & { minutes: number; blocks: number; newRemaining: number }
 
@@ -18,16 +18,16 @@ export default function Today({ settings, update }: { settings: Settings; update
   const [s, setS] = useState<S>()
   useEffect(() => {
     const now = new Date()
-    Promise.all([todayStats(settings.newPerDay, now), avgSeconds(now), db.cards.where('due').equals(0).count()]).then(([t, a, newRemaining]) =>
+    Promise.all([todayStats(settings.newPerDay, now, { deck: settings.deck || undefined, reviewLimit: settings.reviewLimit || undefined }), avgSeconds(now), db.cards.where('due').equals(0).count()]).then(([t, a, newRemaining]) =>
       setS({ ...t, ...plan({ due: t.due, newLeft: t.newLeft, ...a, focusMin: settings.focusMin }), newRemaining }))
       .then(() => undefined)
-  }, [settings.newPerDay, settings.focusMin])
+  }, [settings.newPerDay, settings.focusMin, settings.deck, settings.reviewLimit])
   const [milestone, setMilestone] = useState<number>()
   const [prev, setPrev] = useState<{ streak: number; ripple: boolean; blocksDone: number }>()
   useEffect(() => {
     if (!s) return
     const day = new Date().toDateString()
-    Promise.all([kvGet('lastStreak', 0), kvGet(`rippled:${day}`, false), kvGet(`blocks:${day}`, 0)]).then(([ls, rippled, b]) => {
+    Promise.all([kvGet('lastStreak', 0), kvGet(`rippled:${day}`, false), kvGet(`blocks:${dayKey(new Date())}`, 0)]).then(([ls, rippled, b]) => {
       setPrev({ streak: ls, ripple: !rippled && s.doneTodayReviews > 0, blocksDone: b })
       kvSet('lastStreak', s.streak)
       if (s.doneTodayReviews > 0) kvSet(`rippled:${day}`, true)
@@ -93,7 +93,7 @@ export default function Today({ settings, update }: { settings: Settings; update
                 <span>{s.due} {s.due === 1 ? 'review' : 'reviews'} due · {s.newLeft} new</span>
                 <span>{s.blocks} {s.blocks === 1 ? 'block' : 'blocks'}</span>
               </div>
-              {settings.reviewLimit > 0 && s.due > settings.reviewLimit && <span style={{ fontSize: 14, color: 'var(--on-soft)', background: 'var(--accent-soft)', borderRadius: 12, padding: '8px 10px' }}>Backlog: {s.due} due, but your limit is {settings.reviewLimit} a day. Raise it or add a session to catch up.</span>}
+              {settings.reviewLimit > 0 && s.dueAll > settings.reviewLimit && <span style={{ fontSize: 14, color: 'var(--on-soft)', background: 'var(--accent-soft)', borderRadius: 12, padding: '8px 10px' }}>Backlog: {s.dueAll} due, but your limit is {settings.reviewLimit} a day. Raise it or add a session to catch up.</span>}
               {p?.daysLeft !== undefined && (p.behind
                 ? <span style={{ fontSize: 14, color: 'var(--on-soft)', background: 'var(--accent-soft)', borderRadius: 12, padding: '8px 10px' }}>Behind: new cards finish {fmt(p.finish)}. You need {p.neededPerDay} a day to finish before the exam.</span>
                 : <span className="muted" style={{ fontSize: 14 }}>On pace: new cards finish {fmt(p.finish)}</span>)}
