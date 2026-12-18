@@ -4,6 +4,7 @@ const PALETTES: [Palette, string, string][] = [['citrus', 'Citrus', '#FF9F1C'], 
 import { IX } from '../ui/Icons'
 import SyncPanel from './SyncPanel'
 import FsrsPanel from './FsrsPanel'
+import ReminderPanel from './ReminderPanel'
 
 const num = (label: string, value: number, min: number, max: number, set: (n: number) => void) => (
   <label className="row" style={{ justifyContent: 'space-between' }}>
@@ -50,6 +51,7 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
           <input type="date" value={s.examDate} onChange={(e) => update({ examDate: e.target.value })} style={{ padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--soft)' }} />
         </label>
       </section>
+      <ReminderPanel />
       <FsrsPanel />
       <SyncPanel />
     </main>

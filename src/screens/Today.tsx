@@ -6,6 +6,9 @@ import { startDrill } from '../drill'
 import { go, type Settings } from '../settings'
 import { IPlus, IUp } from '../ui/Icons'
 import MoreMenu from '../ui/MoreMenu'
+import Milestone from '../ui/Milestone'
+import SyncDot from '../ui/SyncDot'
+import { kvGet, kvSet } from '../core/db'
 
 type S = Awaited<ReturnType<typeof todayStats>> & { minutes: number; blocks: number; newRemaining: number }
 
@@ -15,7 +18,14 @@ export default function Today({ settings, update }: { settings: Settings; update
     const now = new Date()
     Promise.all([todayStats(settings.newPerDay, now), avgSeconds(now), db.cards.where('due').equals(0).count()]).then(([t, a, newRemaining]) =>
       setS({ ...t, ...plan({ due: t.due, newLeft: t.newLeft, ...a, focusMin: settings.focusMin }), newRemaining }))
+      .then(() => undefined)
   }, [settings.newPerDay, settings.focusMin])
+  const [milestone, setMilestone] = useState<number>()
+  useEffect(() => {
+    if (!s) return
+    if (s.due) navigator.setAppBadge?.(s.due).catch(() => undefined); else navigator.clearAppBadge?.().catch(() => undefined)
+    if ([7, 30, 100, 365].includes(s.streak)) kvGet(`milestone:${s.streak}`, false).then((seen) => !seen && setMilestone(s.streak))
+  }, [s])
   const p = s ? pace({ newRemaining: s.newRemaining, newPerDay: settings.newPerDay, examDate: settings.examDate, now: new Date() }) : undefined
   const fmt = (d?: string) => d ? new Date(d + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : '' 
   const days = settings.examDate ? Math.ceil((new Date(settings.examDate).getTime() - Date.now()) / 86_400_000) : undefined
@@ -29,7 +39,7 @@ export default function Today({ settings, update }: { settings: Settings; update
   return (
     <main className="page home">
       <header>
-        <p className="muted" style={{ margin: 0, fontSize: 15 }}>{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p>
+        <div className="row" style={{ justifyContent: 'space-between' }}><p className="muted" style={{ margin: 0, fontSize: 15 }}>{new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })}</p><SyncDot /></div>
         <h1 style={{ margin: '4px 0 0', fontSize: 34, fontWeight: 400, letterSpacing: '-.025em', whiteSpace: 'nowrap' }}>{hello}</h1>
       </header>
 
@@ -84,6 +94,7 @@ export default function Today({ settings, update }: { settings: Settings; update
         </>
       )}
       <MoreMenu settings={settings} update={update} />
+      {milestone && <Milestone days={milestone} onClose={() => { kvSet(`milestone:${milestone}`, true); setMilestone(undefined) }} />}
     </main>
   )
 }

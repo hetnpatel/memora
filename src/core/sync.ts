@@ -24,6 +24,17 @@ export async function unsyncReview(id: number): Promise<void> {
   if (error) throw error
 }
 
+/** Syncs quietly when signed in and online; never throws. */
+export async function autoSync(): Promise<void> {
+  if (!syncConfigured() || !navigator.onLine) return
+  try {
+    const c = await getClient()
+    if (!(await c!.auth.getSession()).data.session) return
+    await sync()
+    dispatchEvent(new Event('memora:synced'))
+  } catch { /* try again next time */ }
+}
+
 export async function sync(): Promise<{ pushed: number; pulled: number }> {
   const supabase = await getClient()
   if (!supabase) return { pushed: 0, pulled: 0 }

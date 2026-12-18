@@ -3,11 +3,11 @@ import { go } from '../settings'
 
 type Pomo = ReturnType<typeof usePomodoro>
 
-export default function BreakRecap({ pomo, short, timer, onNext }: { pomo: Pomo; short: boolean; timer: string; onNext: () => void }) {
+export default function BreakRecap({ pomo, short, timer, onNext, left = 0, onFinish }: { pomo: Pomo; short: boolean; timer: string; onNext: () => void; left?: number; onFinish?: () => void }) {
   const s = pomo.summary
   const onBreak = pomo.phase === 'break' && !short
   return (
-    <main className="page" style={{ maxWidth: 640 }}>
+    <main className="page fade-in" style={{ maxWidth: 640 }}>
       <p style={{ margin: 0, color: 'var(--accent)', fontWeight: 500 }}>{short ? 'Session complete' : `Block ${pomo.block} complete`}</p>
       <h1 style={{ margin: 0, fontSize: 34, fontWeight: 400, letterSpacing: '-.02em' }}>{onBreak ? 'Nice work. Take a breather.' : 'Nice work.'}</h1>
       <section style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 10 }}>
@@ -29,6 +29,7 @@ export default function BreakRecap({ pomo, short, timer, onNext }: { pomo: Pomo;
           <p className="muted" style={{ margin: 0, textAlign: 'center' }}>In 4 · hold 4 · out 6<br />Then stand up and stretch.</p>
         </section>
       )}
+      {left > 0 && onFinish && <button className="btn btn-accent" onClick={onFinish}>Finish the last {left} {left === 1 ? 'card' : 'cards'}</button>}
       <div className="row">
         <button className="btn btn-primary" style={{ flex: 1, minHeight: 64 }} onClick={onNext}>{onBreak ? `Next block in ${timer}` : short ? 'Keep going' : 'Start next block'}</button>
         <button className="btn btn-soft" style={{ minHeight: 64 }} onClick={() => go('/')}>Done</button>

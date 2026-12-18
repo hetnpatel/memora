@@ -7,6 +7,7 @@ const IUpload = () => <svg {...S}><path d="M12 15V4M7 9l5-5 5 5M5 20h14" /></svg
 const IEye = () => <svg {...S}><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>
 const ICards = () => <svg {...S}><rect x="3" y="6" width="13" height="15" rx="2.5" /><path d="M8 3h10.5A2.5 2.5 0 0121 5.5V16" /></svg>
 const IHeadphones = () => <svg {...S}><path d="M4 15v-3a8 8 0 0116 0v3" /><rect x="3" y="14" width="5" height="7" rx="2" /><rect x="16" y="14" width="5" height="7" rx="2" /></svg>
+const ISearch = () => <svg {...S}><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
 const IBolt = () => <svg {...S}><path d="M13 2L4 14h7l-1 8 9-12h-7z" /></svg>
 
 const MODES: [Mode, string, () => React.JSX.Element][] = [['glance', 'Glance', IEye], ['classic', 'Classic', ICards], ['audio', 'Audio', IHeadphones]]
@@ -41,7 +42,8 @@ export default function MoreMenu({ settings, update }: { settings: Settings; upd
       {open && <div className="more-scrim" onClick={() => setOpen(false)} aria-hidden="true" />}
       {open && (
         <div className="more-panel" id="more-menu" role="dialog" aria-label="More">
-          <button className="glass more-item" style={delay(5)} onClick={() => nav('/settings')}><span>Settings</span><IGear /></button>
+          <button className="glass more-item" style={delay(6)} onClick={() => nav('/settings')}><span>Settings</span><IGear /></button>
+          <button className="glass more-item" style={delay(5)} onClick={() => nav('/browse')}><span>Browse cards</span><ISearch /></button>
           <button className="glass more-item" style={delay(4)} onClick={() => nav('/import')}><span>Import a deck</span><IUpload /></button>
           <button className="glass more-item" style={delay(3)} onClick={() => update({ theme: dark ? 'light' : 'dark' })}>
             <span>{dark ? 'Light mode' : 'Dark mode'}</span>{dark ? <ISun /> : <IMoon />}

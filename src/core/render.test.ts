@@ -39,3 +39,24 @@ it('survives media names that are not valid URI escapes', () => {
   const n: Note = { id: 3, mid: 'b', fields: ['<img src="50%.png">', '', ''], tags: [] }
   expect(renderCard(basic, n, 0, 'q', (x) => (x === '50%.png' ? 'blob:p' : undefined))).toContain('src="blob:p"')
 })
+
+const io: Model = { name: 'Image Occlusion', type: 1, css: '', flds: ['Occlusion', 'Image', 'Header', 'Back Extra', 'Comments'], tmpls: [{ name: 'IO', qfmt: '{{cloze:Occlusion}}', afmt: '{{cloze:Occlusion}}' }] }
+const ion = (occl: string): Note => ({ id: 9, mid: 'io', fields: [occl, '<img src="a.png">', 'Brachial plexus', 'Roots, trunks, divisions', ''], tags: [] })
+
+it('draws image occlusion masks: active hidden on the front, revealed on the back', () => {
+  const n = ion('{{c1::image-occlusion:rect:left=.1:top=.2:width=.3:height=.1:oi=1}}{{c2::image-occlusion:ellipse:left=.5:top=.5:width=.2:height=.2:oi=1}}')
+  const q = renderCard(io, n, 0, 'q', media)
+  expect(q).toContain('<img src="blob:a">')
+  expect(q).toContain('Brachial plexus')
+  expect(q).toMatch(/<rect class="io-active" x="0.1" y="0.2" width="0.3" height="0.1"/)
+  expect(q).toMatch(/<ellipse class="io-other" cx="0.6" cy="0.6" rx="0.1" ry="0.1"/) // hide all, guess one
+  const a = renderCard(io, n, 0, 'a', media)
+  expect(a).toMatch(/<rect class="io-revealed"/)
+  expect(a).toContain('Roots, trunks, divisions')
+})
+
+it('hides only the active shape when the note says guess one', () => {
+  const n = ion('{{c1::image-occlusion:rect:left=.1:top=.2:width=.3:height=.1}}{{c2::image-occlusion:polygon:points=0.1,0.1 0.2,0.1 0.2,0.2}}')
+  expect(renderCard(io, n, 0, 'q', media)).not.toContain('io-other')
+  expect(renderCard(io, n, 1, 'q', media)).toMatch(/<polygon class="io-active" points="0.1,0.1 0.2,0.1 0.2,0.2"/)
+})

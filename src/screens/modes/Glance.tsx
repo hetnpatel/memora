@@ -38,9 +38,9 @@ export default function Glance({ card, onGrade }: ModeProps) {
         onPointerDown={(e) => { start.current = e.clientX }}
         onPointerMove={(e) => start.current !== null && setDx(e.clientX - start.current)}
         onPointerUp={up} onPointerCancel={() => { start.current = null; setDx(0) }}
-        style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 12, touchAction: 'pan-y', transform: `translateX(${dx}px) rotate(${dx / 40}deg)`, transition: start.current === null ? 'transform .2s' : 'none', userSelect: 'none' }}>
+        style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 12, touchAction: 'pan-y', perspective: 900, transform: `translateX(${dx}px) rotate(${dx / 40}deg)`, transition: start.current === null ? 'transform .45s cubic-bezier(.2,1.5,.4,1)' : 'none', userSelect: 'none' }}>
         {flipped && Math.abs(dx) > 20 && <div aria-hidden="true" className="pill" style={{ position: 'fixed', top: '40%', left: '50%', transform: 'translateX(-50%)', zIndex: 2, fontSize: 20, fontWeight: 500, padding: '14px 24px', opacity: Math.min(1, Math.abs(dx) / 80), background: dx < 0 ? 'var(--miss-b)' : 'var(--primary)', color: dx < 0 ? 'var(--text)' : 'var(--on-primary)' }}>{dx < 0 ? '← Missed' : 'Got it →'}</div>}
-        <div style={{ background: 'var(--accent)', color: 'var(--on-accent)', borderRadius: 36, padding: 24, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 16, minHeight: 240, flex: flipped ? '0 0 auto' : 1 }}>
+        <div style={{ boxShadow: flipped && dx ? `0 0 ${Math.min(48, Math.abs(dx) / 2)}px ${Math.min(10, Math.abs(dx) / 12)}px ${dx > 0 ? 'var(--accent)' : 'var(--miss-a)'}` : 'none', transition: 'box-shadow .15s, flex .35s ease', background: 'var(--accent)', color: 'var(--on-accent)', borderRadius: 36, padding: 24, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 16, minHeight: 240, flex: flipped ? '0 0 auto' : 1 }}>
           <div className="row" style={{ justifyContent: 'space-between' }}>
             <span className="pill" style={{ background: 'rgba(255,255,255,.45)', padding: '8px 14px', fontSize: 14 }}>{card.tags.slice(0, 2).join(' · ') || 'Card'}</span>
             <span className="pill" style={{ background: '#fff', color: '#111', width: 48, height: 48, justifyContent: 'center', padding: 0 }} aria-hidden="true"><IUp /></span>
@@ -48,7 +48,7 @@ export default function Glance({ card, onGrade }: ModeProps) {
           <div style={{ marginTop: 'auto' }}><CardFrame html={card.q} css={card.css} fontSize={flipped ? 22 : 30} onAccent /></div>
         </div>
         {flipped && (
-          <div className="card" style={{ borderRadius: 36, padding: 24, flex: 1, overflow: 'auto' }}><CardFrame html={answerOnly(card.q, card.a)} css={card.css} /></div>
+          <div className="card flip-in" style={{ borderRadius: 36, padding: 24, flex: 1, overflow: 'auto', transformOrigin: 'top center' }}><CardFrame html={answerOnly(card.q, card.a)} css={card.css} /></div>
         )}
       </section>
       <p className="muted" style={{ margin: 0, textAlign: 'center', fontSize: 14 }}>{flipped ? 'Swipe or tap to grade · long-press Got it for Easy' : 'Tap the card to flip'}</p>

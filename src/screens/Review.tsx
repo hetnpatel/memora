@@ -26,6 +26,10 @@ export default function Review({ settings, q }: { settings: Settings; q: URLSear
   const [intervals, setIntervals] = useState<Record<Rating, string>>()
   const shownAt = useRef(Date.now())
   const busy = useRef(false)
+  // Smart ending: when time runs out mid-card, finish that card; optionally finish the last few.
+  const [graceDone, setGraceDone] = useState(false)
+  const [overtime, setOvertime] = useState(false)
+  useEffect(() => { if (pomo.phase === 'focus') { setGraceDone(false); setOvertime(false) } }, [pomo.phase])
 
   const refill = useCallback(async () => {
     if (q.get('drill')) { setQueue(((await db.cards.bulkGet(drillKeys())).filter(Boolean) as CardRow[]).filter((c) => c.due !== -1)); return }
@@ -33,7 +37,7 @@ export default function Review({ settings, q }: { settings: Settings; q: URLSear
     setQueue(await buildQueue(new Date(), { newLimit: s.newLeft, max: 500 }))
   }, [settings.newPerDay, q])
 
-  useEffect(() => { refill(); pomo.dispatch({ type: 'start', now: Date.now() }); return () => { stopSpeech(); stopListening() } }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { refill(); pomo.dispatch({ type: 'start', now: Date.now() }); return () => { stopSpeech(); stopListening(); dispatchEvent(new Event('memora:session-end')) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     const c = queue?.[0]
@@ -56,6 +60,7 @@ export default function Review({ settings, q }: { settings: Settings; q: URLSear
       pomo.dispatch({ type: 'record', rating: r, ms, tags: card.tags })
       const fresh = due - Date.now() < 10 * 60_000 ? await db.cards.get(c.key) : undefined
       setQueue((old) => [...(old ?? []).slice(1), ...(fresh ? [fresh] : [])])
+      if (pomo.phase !== 'focus') setGraceDone(true)
     } finally { busy.current = false }
   }, [queue, card, pomo])
 
@@ -72,13 +77,17 @@ export default function Review({ settings, q }: { settings: Settings; q: URLSear
   const timer = `${Math.floor(rem / 60)}:${String(rem % 60).padStart(2, '0')}`
   const progress = pomo.endsAt ? 1 - pomo.remainingMs / (min * 60_000) : 0
 
-  if (pomo.phase !== 'focus' && pomo.endsAt) {
-    return <BreakRecap pomo={pomo} short={min < settings.focusMin} timer={timer} onNext={() => pomo.dispatch({ type: pomo.phase === 'break' ? 'skip' : 'start', now: Date.now() })} />
+  const left = queue?.length ?? 0
+  const finishing = pomo.phase !== 'focus' && !!card && left > 0 && !graceDone
+  if (pomo.phase !== 'focus' && pomo.endsAt && !finishing && !(overtime && left > 0)) {
+    return <BreakRecap pomo={pomo} short={min < settings.focusMin} timer={timer} left={left <= 5 ? left : 0} onFinish={() => setOvertime(true)} onNext={() => pomo.dispatch({ type: pomo.phase === 'break' ? 'skip' : 'start', now: Date.now() })} />
   }
 
   const Body = mode === 'audio' ? Audio : mode === 'classic' ? Classic : Glance
   return (
-    <main className="page" style={{ maxWidth: 720, height: '100%' }}>
+    <main className="page" style={{ maxWidth: 720, height: '100%', position: 'relative' }}>
+      {pomo.phase === 'focus' && <div className="ambience" aria-hidden="true" />}
+      {pomo.phase !== 'focus' && <p className="pill" role="status" style={{ alignSelf: 'center', margin: 0, background: 'var(--accent-soft)', color: 'var(--on-soft)', fontSize: 14 }}>{overtime ? `Finishing the last ${left}` : 'Time’s up. Finish this card, then take your break.'}</p>}
       <header className="row" style={{ justifyContent: 'space-between' }}>
         <button className="pill btn-soft" aria-label="End session" onClick={() => go('/')}><IX /></button>
         <span className="pill btn-primary" style={{ fontVariantNumeric: 'tabular-nums' }}><span style={{ color: 'var(--accent)', display: 'flex' }}><IClock /></span>{timer}</span>

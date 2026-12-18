@@ -1,8 +1,11 @@
 import { lazy, Suspense } from 'react'
+import { useEffect } from 'react'
 import { useRoute, useSettings } from './settings'
+import { autoSync } from './core/sync'
 
 const Import = lazy(() => import('./screens/Import'))
 const Insights = lazy(() => import('./screens/Insights'))
+const Browse = lazy(() => import('./screens/Browse'))
 import Today from './screens/Today'
 import Review from './screens/Review'
 import SettingsScreen from './screens/Settings'
@@ -10,9 +13,16 @@ import SettingsScreen from './screens/Settings'
 export default function App() {
   const [path, q] = useRoute()
   const [settings, update] = useSettings()
+  useEffect(() => {
+    autoSync()
+    const on = () => autoSync()
+    addEventListener('online', on); addEventListener('memora:session-end', on)
+    return () => { removeEventListener('online', on); removeEventListener('memora:session-end', on) }
+  }, [])
   if (path === '/review') return <Review settings={settings} q={q} />
   if (path === '/import') return <Suspense fallback={<p className="page muted">Loading…</p>}><Import /></Suspense>
   if (path === '/insights') return <Suspense fallback={<p className="page muted">Loading…</p>}><Insights settings={settings} /></Suspense>
+  if (path === '/browse') return <Suspense fallback={<p className="page muted">Loading…</p>}><Browse /></Suspense>
   if (path === '/settings') return <SettingsScreen settings={settings} update={update} />
   return <Today settings={settings} update={update} />
 }

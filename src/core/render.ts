@@ -42,11 +42,34 @@ function media(html: string, url: (n: string) => string | undefined): string {
   })
 }
 
+const IO = /\{\{c(\d+)::image-occlusion:(rect|ellipse|polygon):([^}]*)\}\}/g
+const num = (x: number) => String(+x.toFixed(4))
+
+/** Anki's built-in Image Occlusion notes: masks drawn over the image as SVG (normalized 0–1 coordinates). */
+function occlusion(f: Record<string, string>, ord: number, side: 'q' | 'a'): string {
+  let shapes = ''
+  for (const [, c, kind, raw] of f.Occlusion.matchAll(IO)) {
+    const p: Record<string, string> = {}
+    for (const kv of raw.split(':')) { const i = kv.indexOf('='); if (i > 0) p[kv.slice(0, i)] = kv.slice(i + 1) }
+    const active = Number(c) === ord + 1
+    if (!active && p.oi !== '1') continue // "guess one": only the active shape is hidden
+    const cls = active ? (side === 'q' ? 'io-active' : 'io-revealed') : 'io-other'
+    const [l, t, w, h] = ['left', 'top', 'width', 'height'].map((k) => Number(p[k] ?? 0))
+    if (kind === 'rect') shapes += `<rect class="${cls}" x="${num(l)}" y="${num(t)}" width="${num(w)}" height="${num(h)}"/>`
+    else if (kind === 'ellipse') shapes += `<ellipse class="${cls}" cx="${num(l + w / 2)}" cy="${num(t + h / 2)}" rx="${num(w / 2)}" ry="${num(h / 2)}"/>`
+    else shapes += `<polygon class="${cls}" points="${(p.points ?? '').trim()}"/>`
+  }
+  const head = f.Header ? `<div class="io-header">${f.Header}</div>` : ''
+  const extra = side === 'a' && f['Back Extra'] ? `<div class="io-extra">${f['Back Extra']}</div>` : ''
+  return `${head}<div class="io">${f.Image}<svg class="io-mask" viewBox="0 0 1 1" preserveAspectRatio="none">${shapes}</svg></div>${extra}`
+}
+
 /** Renders one side of a card to HTML. ord is the card's template index (or cloze number - 1). */
 export function renderCard(model: Model, note: Note, ord: number, side: 'q' | 'a', mediaUrl: (n: string) => string | undefined): string {
   const f: Record<string, string> = {}
   model.flds.forEach((n, i) => (f[n] = note.fields[i] ?? ''))
   f.Tags = note.tags.join(' ')
+  if (model.flds.includes('Occlusion') && model.flds.includes('Image')) return media(occlusion(f, ord, side), mediaUrl)
   const t = model.type === 1 ? model.tmpls[0] : model.tmpls[ord] ?? model.tmpls[0]
   const q = fill(t.qfmt, f, ord, 'q')
   const out = side === 'q' ? q : fill(t.afmt, { ...f, FrontSide: q }, ord, 'a')
