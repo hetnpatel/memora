@@ -61,3 +61,15 @@ revoke execute on function public.add_buddy(text) from public, anon;
 grant execute on function public.is_mutual_buddy(uuid) to authenticated;
 grant execute on function public.add_buddy(text) to authenticated;
 create index if not exists buddies_buddy on public.buddies (buddy_id);
+
+-- Hardening (2026-12-18): reject malformed data; no anonymous table access.
+alter table public.revlog
+  add constraint revlog_card_key_len check (char_length(card_key) between 1 and 200),
+  add constraint revlog_ms_range check (ms between 0 and 3600000),
+  add constraint revlog_ts_range check (ts between 946684800000 and 4102444800000),
+  add constraint revlog_source_ok check (source in ('app', 'anki'));
+alter table public.profiles
+  add constraint profiles_code_format check (code ~ '^[A-Z0-9]{4,12}$'),
+  add constraint profiles_streak_range check (streak between 0 and 100000);
+alter table public.buddies add constraint buddies_not_self check (user_id <> buddy_id);
+revoke all on public.revlog, public.profiles, public.buddies from anon;

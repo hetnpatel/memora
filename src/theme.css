@@ -499,3 +499,33 @@ h1, h2, .lh-headline { letter-spacing: -.03em; }
     background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 0%, transparent), color-mix(in srgb, var(--bg) 78%, transparent) 42%, color-mix(in srgb, var(--bg) 92%, transparent));
     -webkit-mask-image: linear-gradient(to bottom, transparent, #000 34%); mask-image: linear-gradient(to bottom, transparent, #000 34%); }
 }
+
+/* Laptop hero: More options open inside the card */
+.hero-more { display: flex; flex-direction: column; gap: 10px; animation: reveal .3s cubic-bezier(.2,.8,.2,1) both; }
+.hero-more-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.hero-more-label { font-family: var(--mono); font-size: 11.5px; letter-spacing: .02em; text-transform: uppercase; color: #A3A7B1; margin-right: 4px; }
+.hero-chip { min-height: 40px; padding: 0 16px; border-radius: 20px; background: var(--accent); color: #111; font-weight: 600; font-size: 14px; display: inline-flex; align-items: center; gap: 7px; }
+.hero-chip.ghost { background: rgba(255,255,255,.08); color: #F4F5F7; font-weight: 500; box-shadow: inset 0 0 0 1px rgba(255,255,255,.1); }
+.hero-chip.ghost:hover { background: rgba(255,255,255,.14); }
+.hero-chip svg { width: 16px; height: 16px; }
+.lh-hero:has(.hero-more) { transform: none !important; }
+
+/* Mastery: red → yellow → green across the full bar; the fill reveals up to the score */
+.mastery-fill { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #E5484D, #F5C542 50%, #30A46C); background-size: var(--full, 100%) 100%; opacity: .42; transition: width .9s cubic-bezier(.2,.9,.3,1); border-radius: inherit; }
+.lh-meter { position: relative; }
+.lh-meter .mastery-fill { opacity: 1; }
+
+/* Quick start guide */
+.guide { max-width: 640px; }
+.guide-card { display: flex; flex-direction: column; gap: 16px; padding: 28px; min-height: 360px; }
+.guide-ico { width: 64px; height: 64px; border-radius: 20px; display: grid; place-items: center; background: var(--accent-soft); color: var(--on-soft); }
+.guide-card h2 { margin: 0; font-size: 28px; font-weight: 500; letter-spacing: -.03em; }
+.guide-card ul { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; line-height: 1.5; }
+.guide-dots { display: flex; gap: 6px; justify-content: center; }
+.guide-dots span { width: 8px; height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--text) 22%, transparent); transition: width .3s, background .3s; }
+.guide-dots span.on { width: 24px; background: var(--accent); }
+.voice-badge { font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #DCEFD8; color: #1E5A2E; }
+/* Options replace the headline inside the hero, so the card keeps its size */
+.lh-hero:has(.hero-more) > div:has(> .lh-headline), .lh-hero:has(.hero-more) > .lh-label { display: none; }
+.lh-hero > div:last-child { display: flex; flex-direction: column-reverse; gap: 14px; }
+.lh-hero:has(.hero-more) { justify-content: flex-end; }

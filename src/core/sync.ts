@@ -9,7 +9,7 @@ let client: Promise<SupabaseClient> | undefined
 /** Loads the Supabase library only when sync is actually used. */
 export function getClient(): Promise<SupabaseClient> | undefined {
   if (!URL_ || !KEY) return undefined
-  client ??= import('@supabase/supabase-js').then(({ createClient }) => createClient(URL_, KEY))
+  client ??= import('@supabase/supabase-js').then(({ createClient }) => createClient(URL_, KEY, { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } }))
   return client
 }
 export const syncConfigured = () => !!(URL_ && KEY)

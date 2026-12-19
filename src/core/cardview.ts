@@ -1,3 +1,4 @@
+import DOMPurify from 'dompurify'
 import { db, type CardRow } from './db'
 import { renderCard, safeDecode, typeField } from './render'
 
@@ -12,7 +13,16 @@ const NAMES = /(?:src=["']?([^"' >]+))|(?:\[sound:([^\]]+)\])/g
 
 export type CardView = { key: string; q: string; a: string; css: string; typeAnswer?: string; tags: string[]; isNew: boolean }
 
-const clean = (h: string) => h.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+=("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+// Deck HTML is untrusted. DOMPurify strips scripts, event handlers, javascript: URLs, forms, frames, meta and base tags;
+// only blob:/data: images and media (our own extracted files) may load. Rendering still happens in a no-script sandbox.
+// Fallback for non-browser contexts (tests): strip scripts and inline handlers.
+const basic = (h: string) => h.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+=("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+const clean = (h: string) => typeof DOMPurify.sanitize !== 'function' ? basic(h) : DOMPurify.sanitize(h, {
+  FORBID_TAGS: ['form', 'input', 'button', 'textarea', 'select', 'iframe', 'frame', 'object', 'embed', 'meta', 'base', 'link', 'style'],
+  FORBID_ATTR: ['action', 'formaction', 'srcset', 'ping', 'background'],
+  ALLOWED_URI_REGEXP: /^(?:blob:|data:image\/|data:audio\/|#)/i,
+  ADD_ATTR: ['data-io', 'data-ord'],
+})
 
 /** Loads a card's note/model, resolves its media to object URLs, and renders both sides. */
 export async function loadCard(c: CardRow, opts: { reverse?: boolean } = {}): Promise<CardView> {

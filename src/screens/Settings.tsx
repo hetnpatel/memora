@@ -33,7 +33,10 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
         <button className="pill btn-soft nav-close" aria-label="Close" onClick={() => go('/')}><IX /></button>
       </header>
       <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-        <button className="btn btn-soft" style={{ background: 'var(--soft)' }} onClick={() => go('/import')}>Import a deck</button>
+        <div className="row" style={{ gap: 10 }}>
+          <button className="btn btn-soft" style={{ flex: 1, background: 'var(--soft)' }} onClick={() => go('/import')}>Import a deck</button>
+          <button className="btn btn-soft" style={{ flex: 1, background: 'var(--soft)' }} onClick={() => go('/guide')}>Quick start guide</button>
+        </div>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <span id="theme-l">Appearance</span>
           <span className="seg" role="radiogroup" aria-labelledby="theme-l">
@@ -81,8 +84,8 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
         </label>
         <label className="row" style={{ justifyContent: 'space-between' }}>
           <span>Focus sound</span>
-          <select value={s.ambient} onChange={(e) => update({ ambient: e.target.value as Settings['ambient'] })} className="select" style={{ width: fit({ off: 'Off', brown: 'Brown noise', rain: 'Rain', lofi: 'Lo-fi rain' }[s.ambient]) }}>
-            <option value="off">Off</option><option value="brown">Brown noise</option><option value="rain">Rain</option><option value="lofi">Lo-fi rain</option>
+          <select value={s.ambient} onChange={(e) => update({ ambient: e.target.value as Settings['ambient'] })} className="select" style={{ width: fit({ off: 'Off', brown: 'Brown noise', rain: 'Rain', lofi: 'Lo-fi rain', 'lofi-piano': 'Lo-fi piano', 'lofi-cafe': 'Lo-fi café', 'lofi-night': 'Lo-fi night' }[s.ambient]) }}>
+            <option value="off">Off</option><option value="brown">Brown noise</option><option value="rain">Rain</option><option value="lofi">Lo-fi rain</option><option value="lofi-piano">Lo-fi piano</option><option value="lofi-cafe">Lo-fi café</option><option value="lofi-night">Lo-fi night</option>
           </select>
         </label>
         <label className="row" style={{ justifyContent: 'space-between' }}>

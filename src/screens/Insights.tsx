@@ -8,8 +8,6 @@ import { topicColor } from '../ui/topic'
 
 type Data = { m: Mastery[]; f: { day: string; count: number }[]; h: { day: string; count: number }[]; t: { weekStart: string; pct?: number }[]; leech: string[]; sinks: string[]; why: Awaited<ReturnType<typeof missReasons>> }
 
-const tone = (pct?: number): [string, string] =>
-  pct === undefined ? ['var(--soft)', 'var(--text)'] : pct >= 85 ? ['var(--primary)', 'var(--on-primary)'] : pct >= 70 ? ['var(--accent)', '#111'] : ['var(--accent-soft)', 'var(--on-soft)']
 const H2 = ({ children, note }: { children: string; note?: string }) => (
   <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
     <h2 style={{ margin: 0, fontSize: 18, fontWeight: 500 }}>{children}</h2>{note && <span className="muted" style={{ fontSize: 13 }}>{note}</span>}
@@ -52,11 +50,11 @@ export default function Insights({ settings }: { settings: Settings }) {
               {d.m.length === 0 ? <p className="muted" style={{ margin: 0 }}>Review a few cards and your topics will show up here.</p> : (
                 <div className="grid2">
                   {d.m.slice(0, 12).map((t) => {
-                    const [bg, fg] = tone(t.pct)
+                    const fg = 'var(--text)'
                     return (
                       <button key={t.topic} onClick={async () => startDrill(await topicKeys(t.topic, new Date()), t.topic)}
                         style={{ position: 'relative', overflow: 'hidden', background: 'var(--soft)', color: fg, borderRadius: 18, padding: '12px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, textAlign: 'left' }}>
-                        <span aria-hidden="true" style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: grown ? `${t.pct ?? 100}%` : 0, background: bg, transition: 'height .9s cubic-bezier(.2,.9,.3,1)' }} />
+                        <span aria-hidden="true" className="mastery-fill" style={{ width: grown ? `${t.pct ?? 0}%` : 0, '--full': `${10000 / Math.max(1, t.pct ?? 1)}%` } as React.CSSProperties} />
                         <span style={{ position: 'relative', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 6 }}><span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', flex: 'none', background: topicColor(t.topic) }} />{t.topic}</span>
                         <span style={{ position: 'relative', fontVariantNumeric: 'tabular-nums' }}>{t.pct === undefined ? `${t.reviews} rev` : `${t.pct}%`}</span>
                       </button>

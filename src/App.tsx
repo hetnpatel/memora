@@ -11,6 +11,7 @@ const Insights = lazy(() => import('./screens/Insights'))
 const Browse = lazy(() => import('./screens/Browse'))
 const Custom = lazy(() => import('./screens/Custom'))
 const Exam = lazy(() => import('./screens/Exam'))
+const Guide = lazy(() => import('./screens/Guide'))
 import Today from './screens/Today'
 import Review from './screens/Review'
 import SettingsScreen from './screens/Settings'
@@ -40,7 +41,7 @@ export default function App() {
   // Laptop menu: hidden off the left edge until the logo is clicked; then it pushes the page right. Remembered.
   const [menu, setMenu] = useState(() => { try { return localStorage.getItem('menu') === 'open' } catch { return false } })
   useEffect(() => { document.documentElement.dataset.menu = menu ? 'open' : 'closed'; try { localStorage.setItem('menu', menu ? 'open' : 'closed') } catch { /* storage blocked */ } }, [menu])
-  if (!settings.onboarded) return <><Splash /><Onboarding onDone={(name) => update({ name, onboarded: true })} /></>
+  if (!settings.onboarded) return <><Splash /><Onboarding onDone={(name) => { update({ name, onboarded: true }); location.hash = '#/guide' }} /></>
   const screen = pick()
   return <><Splash />{NAV_PATHS.includes(path) ? <div className="with-nav"><AppNav path={path} settings={settings} menuOpen={menu} onMenu={() => setMenu((m) => !m)} /><div className="with-nav-main"><TopBar key={path} path={path} menuOpen={menu} onMenu={() => setMenu((m) => !m)} />{screen}</div></div> : screen}</>
   function pick() {
@@ -50,6 +51,7 @@ export default function App() {
   if (path === '/custom') return <Suspense fallback={<p className="page muted">Loading…</p>}><Custom /></Suspense>
   if (path === '/exam') return <Suspense fallback={<p className="page muted">Loading…</p>}><Exam /></Suspense>
   if (path === '/browse') return <Suspense fallback={<p className="page muted">Loading…</p>}><Browse /></Suspense>
+  if (path === '/guide') return <Suspense fallback={<p className="page muted">Loading…</p>}><Guide /></Suspense>
   if (path === '/settings') return <SettingsScreen settings={settings} update={update} />
   return <Today settings={settings} update={update} />
   }

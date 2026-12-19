@@ -3,7 +3,7 @@ import { go } from '../settings'
 import { breakPrompt } from '../core/adaptive'
 import type { Ambient } from '../core/ambient'
 
-const SOUNDS: [Ambient, string][] = [['off', 'Off'], ['brown', 'Brown noise'], ['rain', 'Rain'], ['lofi', 'Lo-fi']]
+const SOUNDS: [Ambient, string][] = [['off', 'Off'], ['brown', 'Brown noise'], ['rain', 'Rain'], ['lofi', 'Lo-fi rain'], ['lofi-piano', 'Piano'], ['lofi-cafe', 'Café'], ['lofi-night', 'Night']]
 
 type Pomo = ReturnType<typeof usePomodoro>
 

@@ -33,7 +33,7 @@ export default function SyncPanel() {
           <label style={{ flex: 1 }}><span className="muted" style={{ fontSize: 13 }}>Email</span>
             <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} style={{ width: '100%', padding: 12, borderRadius: 14, border: '1px solid var(--line)', background: 'var(--soft)' }} />
           </label>
-          <button className="btn btn-primary" style={{ alignSelf: 'flex-end' }}>Send link</button>
+          <button className="btn btn-primary btn-sm" style={{ alignSelf: 'flex-end', minHeight: 40, padding: '0 18px', fontSize: 14 }}>Send link</button>
         </form>
       )}
       {msg && <p style={{ margin: 0, fontSize: 14 }} aria-live="polite">{msg}</p>}

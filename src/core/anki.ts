@@ -119,11 +119,15 @@ function afterResets(all: (Omit<Rev, "ease"> & { ease: number })[]): Rev[] {
 /** Reads an .apkg/.colpkg (legacy anki2/anki21 or modern zstd anki21b) without loading the whole file. */
 export async function readAnkiPackage(file: Blob, onProgress?: (p: number) => void): Promise<AnkiPackage> {
   const zip = new ZipReader(new BlobReader(file))
-  const files = new Map((await zip.getEntries()).map((e) => [e.filename, e]))
+  if (file.size > 6e9) throw new Error('That file is larger than 6 GB, which is more than this browser can safely store.')
+  const entries = await zip.getEntries()
+  if (entries.length > 300_000) throw new Error('That package has too many files to be an Anki deck.')
+  const files = new Map(entries.map((e) => [e.filename, e]))
   onProgress?.(0.1)
   const entry = files.get('collection.anki21b') ?? files.get('collection.anki21') ?? files.get('collection.anki2')
   if (!entry) throw new Error('Not an Anki package: no collection inside')
   const SQL = await getSql()
+  if ((entry as { uncompressedSize?: number }).uncompressedSize! > 2e9) throw new Error('That collection is too large to open in a browser.')
   const db = new SQL.Database(unz(await bytes(entry)))
   onProgress?.(0.3)
   try {
@@ -142,9 +146,11 @@ export async function readAnkiPackage(file: Blob, onProgress?: (p: number) => vo
     onProgress?.(0.5)
     async function* media(): AsyncGenerator<[string, Blob]> {
       try {
-        for (const [key, name] of names) {
+        for (let [key, name] of names) {
           const f = files.get(key)
           if (!f || !name) continue
+          if (((f as { uncompressedSize?: number }).uncompressedSize ?? 0) > 80e6) continue // skip single files over 80 MB
+          name = name.replace(/[\\/]/g, '_').slice(0, 200)
           const ext = name.split('.').pop()!.toLowerCase()
           yield [name, new Blob([unz(await bytes(f)) as BlobPart], { type: MIME[ext] ?? 'application/octet-stream' })]
         }

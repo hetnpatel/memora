@@ -41,7 +41,7 @@ export default function LaptopHome(p: Props) {
             <button className="btn start-alt" onClick={() => dispatchEvent(new Event('memora:add-card'))}>Write a card</button>
           </div>
         ) : null}
-        <div style={{ display: p.empty ? 'none' : 'block' }}><StartBar settings={p.settings} onStart={p.onStart} /></div>
+        <div style={{ display: p.empty ? 'none' : 'block' }}><StartBar inline settings={p.settings} onStart={p.onStart} /></div>
       </section>
 
       <section className="lh-tile lh-streak">
@@ -83,7 +83,7 @@ export default function LaptopHome(p: Props) {
               <li key={t.topic}>
                 <button onClick={async () => startDrill(await topicKeys(t.topic, new Date()), t.topic)} aria-label={`${t.topic}: ${t.pct}% correct. Drill this topic`}>
                   <span className="lh-topic-name">{t.topic}</span>
-                  <span className="lh-meter" aria-hidden="true"><i style={{ width: `${t.pct}%`, background: (t.pct ?? 0) >= 80 ? '#30A46C' : (t.pct ?? 0) >= 65 ? 'var(--accent)' : '#E5484D' }} /></span>
+                  <span className="lh-meter" aria-hidden="true"><i className="mastery-fill" style={{ width: `${t.pct}%`, '--full': `${10000 / Math.max(1, t.pct ?? 1)}%` } as React.CSSProperties} /></span>
                   <span className="lh-pct">{t.pct}%</span>
                 </button>
               </li>
