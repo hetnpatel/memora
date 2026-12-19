@@ -1,5 +1,5 @@
-import { stripHtml } from '../core/render'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
+import { X } from 'lucide-react'
 import { loadCard, type CardView } from '../core/cardview'
 import { scaleFor, setScale } from '../core/textscale'
 import { interleave } from '../core/scheduler'
@@ -85,7 +85,14 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
 
   const ahead = useRef(new Map<string, Promise<CardView>>())
   const shownKey = useRef<string>(undefined)
-  const [why, setWhy] = useState<{ id: number; q: string }>()
+  const [why, setWhy] = useState<{ id: number }>()
+  const [whyAt, setWhyAt] = useState<CSSProperties>()
+  useLayoutEffect(() => {
+    if (!why) return
+    // sit over the top edge of the card, whatever the screen size
+    const place = () => { const r = document.querySelector('main.study section.card')?.getBoundingClientRect(); setWhyAt(r ? { top: r.top + 10, left: r.left + 10, width: r.width - 20 } : undefined) }
+    place(); addEventListener('resize', place); return () => removeEventListener('resize', place)
+  }, [why])
   const [leech, setLeech] = useState<CardRow>()
   const [related, setRelated] = useState(false)
   useEffect(() => { if (!why) return; const t = setTimeout(() => setWhy(undefined), 9000); return () => clearTimeout(t) }, [why])
@@ -112,7 +119,7 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
       pomo.dispatch({ type: 'record', rating: r, ms, tags: card.tags })
       setRatings((x) => [...x, r])
       if (r === 1) {
-        setWhy({ id, q: stripHtml(card.q.replace(/<span class="cloze-q">[\s\S]*?<\/span>/g, '[…]')).replace(/\s+/g, ' ').trim().slice(0, 90) })
+        setWhy({ id })
         const after = await db.cards.get(c.key)
         if (after && after.lapses >= 4 && after.lapses % 4 === 0) setLeech(after)
       } else setWhy(undefined)
@@ -152,7 +159,7 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
 
   const Body = mode === 'audio' ? Audio : mode === 'classic' ? Classic : Glance
   return (
-    <main className="page study" style={{ maxWidth: 720, height: '100%', position: 'relative' }}>
+    <main className="page study" style={{ height: '100%', position: 'relative' }}>
       {pomo.phase === 'focus' && <div className="ambience" aria-hidden="true" />}
       {pomo.phase === 'focus' && !dismissed && shouldSuggestBreak(ratings, min * 60_000 - pomo.remainingMs) && (
         <div className="card row" role="status" style={{ padding: '10px 12px', gap: 8, justifyContent: 'space-between', background: 'var(--accent-soft)', color: 'var(--on-soft)' }}>
@@ -190,13 +197,14 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
         <Body key={`${card.key}:${seq}`} card={card} intervals={intervals} onGrade={onGrade} timer={timer} left={queue?.length ?? 0} />
       ) : <SkeletonCard />}
       {why && (
-        <aside key={why.id} className="why-panel" role="group" aria-label="Why did you miss it?">
-          <span className="why-title">Why did you miss it?</span>
-          {why.q && <span className="why-q">“{why.q}{why.q.length >= 90 ? '…' : ''}”</span>}
-          <button onClick={() => tagWhy('unknown')}><i style={{ background: '#E5484D' }} />Didn’t know it</button>
-          <button onClick={() => tagWhy('mixed')}><i style={{ background: '#F59E0B' }} />Mixed it up</button>
-          <button onClick={() => tagWhy('careless')}><i style={{ background: '#3E8EF7' }} />Careless slip</button>
-          <button className="why-skip" onClick={() => setWhy(undefined)}>Skip</button>
+        <aside key={why.id} className="why-panel" style={whyAt} role="group" aria-label="What happened with this card?">
+          <span className="why-title">What happened?</span>
+          <div className="why-opts">
+            <button onClick={() => tagWhy('unknown')}>New to me</button>
+            <button onClick={() => tagWhy('mixed')}>Confused it</button>
+            <button onClick={() => tagWhy('careless')}>Rushed it</button>
+          </div>
+          <button className="why-skip" aria-label="Skip" onClick={() => setWhy(undefined)}><X size={16} /></button>
         </aside>
       )}
       {leech && <LeechSheet row={leech} onClose={() => setLeech(undefined)} onChanged={(key, gone) => { ahead.current.delete(key); if (gone) setQueue((q) => q?.filter((x) => x.key !== key)) }} />}

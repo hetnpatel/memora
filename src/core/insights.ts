@@ -6,11 +6,19 @@ const startOfDay = (t: Date | number) => { const d = new Date(t); d.setHours(0, 
 const clean = (s: string) => s.replace(/^[#^!]+/, '').replace(/^\d+[_\s-]*/, '').replace(/_/g, ' ').trim()
 
 /** A readable topic: AnKing's ^Systems tag, else the first plain tag, else a hierarchical tag's second level. */
+/** Tags that name nothing: note or deck ids, hashes, and Anki's own housekeeping tags. */
+const junk = (t: string) => { const c = clean(t); return !c || /^[\d\s._-]+$/.test(t) || /^[0-9a-f-]{12,}$/i.test(t) || /^(marked|leech|duplicate|ankihub|anking|ak_)/i.test(c) }
+
 export function topicOf(tags: string[]): string {
   for (const t of tags) { const m = /\^Systems::([^:]+)/.exec(t); if (m) return clean(m[1]) }
-  const plain = tags.find((t) => !t.includes('::'))
+  const plain = tags.find((t) => !t.includes('::') && !junk(t))
   if (plain) return clean(plain)
-  if (tags[0]) { const s = tags[0].split('::'); return clean(s[1] ?? s[0]) }
+  for (const t of tags) {
+    if (!t.includes('::')) continue
+    const segs = t.split('::').filter((s) => !junk(s))
+    const pick = segs[1] ?? segs[0]
+    if (pick) return clean(pick)
+  }
   return 'Untagged'
 }
 

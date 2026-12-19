@@ -1,4 +1,3 @@
-import { Check, Hourglass, RotateCcw, Zap } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ModeProps } from '../Review'
 import type { Rating } from '../../core/db'
@@ -11,7 +10,7 @@ import { cue } from '../../core/cues'
 const BTN: [Rating, string, string, string][] = [
   [1, 'Again', 'again', ''], [2, 'Hard', 'hard', ''], [3, 'Good', 'good', ''], [4, 'Easy', 'easy', ''],
 ]
-const GICON = { 1: RotateCcw, 2: Hourglass, 3: Check, 4: Zap } as const
+
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 
 /** Show answer, then four buttons with next intervals; optional typed answer. */
@@ -67,13 +66,12 @@ export default function Classic({ card, intervals, onGrade }: ModeProps) {
       )}
       {flipped ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 8 }}>
-          {BTN.map(([r, label, tone]) => { const Ico = GICON[r]; return (
+          {BTN.map(([r, label, tone]) => (
             <button key={r} className={`grade-btn ${tone}`} disabled={!!fly} onClick={() => gradeNow(r)}>
-              <Ico size={18} strokeWidth={2} aria-hidden="true" />
               <span className="g-label">{label}</span><span className="g-ivl">{intervals?.[r] ?? ''}</span>
               <kbd aria-hidden="true">{r}</kbd>
             </button>
-          ) })}
+          ))}
         </div>
       ) : (
         <>

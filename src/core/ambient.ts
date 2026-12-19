@@ -1,6 +1,6 @@
 import { renderLofi } from './lofiSynth'
 import { renderNature } from './natureSynth'
-export type Ambient = 'off' | 'brown' | 'rain' | 'snow' | 'lofi' | 'lofi-keys'
+export type Ambient = 'off' | 'brown' | 'rain' | 'snow' | 'lofi' | 'piano'
 
 let ctx: AudioContext | undefined
 let master: GainNode | undefined
@@ -10,8 +10,8 @@ const cache = new Map<Ambient, AudioBuffer[]>()
 
 /** Generates 8 seconds of looping noise: brown (deep, steady) or rain (brighter, with soft drops). */
 function* make(c: AudioContext, kind: Ambient): Generator<void, AudioBuffer> {
-  if (kind === 'lofi' || kind === 'lofi-keys') {
-    const [L, R] = yield* renderLofi(kind === 'lofi' ? 'beats' : 'keys', c.sampleRate, kind === 'lofi' ? 8 : 6)
+  if (kind === 'lofi' || kind === 'piano') {
+    const [L, R] = yield* renderLofi(kind === 'lofi' ? 'beats' : 'piano', c.sampleRate, 8)
     const buf = c.createBuffer(2, L.length, c.sampleRate)
     buf.copyToChannel(L as Float32Array<ArrayBuffer>, 0); buf.copyToChannel(R as Float32Array<ArrayBuffer>, 1)
     return buf
@@ -54,7 +54,7 @@ function schedule(kind: Ambient, at: number, my: number) {
   if (!ctx || !master || my !== gen) return
   const c = ctx, v = cache.get(kind)!, b = v[Math.floor(Math.random() * v.length)], s = c.createBufferSource(), g = c.createGain()
   s.buffer = b
-  const music = kind.startsWith('lofi')
+  const music = kind === 'lofi' || kind === 'piano'
   s.playbackRate.value = music ? 1 : 0.96 + Math.random() * 0.08
   const off = music ? 0 : Math.random() * b.duration * 0.35, dur = (b.duration - off) / s.playbackRate.value
   const X = music ? 0.06 : 2, lvl = music ? 1 : 0.8 + Math.random() * 0.35
@@ -82,7 +82,7 @@ export function playAmbient(kind: Ambient) {
   ready.then(() => {
     if (my !== gen || !master) return
     master.gain.setValueAtTime(0, c.currentTime)
-    master.gain.linearRampToValueAtTime(kind.startsWith('lofi') ? 0.55 : 0.6, c.currentTime + 2.5)
+    master.gain.linearRampToValueAtTime(kind === 'lofi' || kind === 'piano' ? 0.55 : 0.6, c.currentTime + 2.5)
     schedule(kind, c.currentTime + 0.05, my)
   })
 }

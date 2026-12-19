@@ -4,13 +4,11 @@
  *               random, occasional thunder (none, one or two rolls per take; some close, some far)
  *  brown-deep:  classic deep brown noise
  *  brown-soft:  brown noise with a little air on top, gently breathing
- *  snow-fire:   soft snowfall and gentle wind outside, a crackling fireplace inside, and now and then
- *               faint sleigh bells in the distance
- *  snow-calm:   the same without the bells
+ *  snow-fire:   cozy cabin: slow, howling wind outside and a crackling fire inside (nothing else)
  * Levels are set by loudness of the bed (not by peaks), so takes with and without thunder match.
  * Generators, so long renders can hand the thread back between chunks.
  */
-export type NatureKind = 'rain-storm' | 'brown-deep' | 'brown-soft' | 'snow-fire' | 'snow-calm'
+export type NatureKind = 'rain-storm' | 'brown-deep' | 'brown-soft' | 'snow-fire'
 
 function rng(seed: number) {
   return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
@@ -34,9 +32,9 @@ export function* renderNature(kind: NatureKind, sr: number, seconds = 30, seed =
     let env = 0, h1 = 0, h1x = 0, h2 = 0, h2x = 0, lo = 0, lo2 = 0, body = 0, bodyHp = 0
     const plip: { f: number; a: number; tau: number; age: number; ph: number }[] = []
     const envK = Math.exp(-1 / (sr * 0.0035)), hpA = Math.exp(-TAU * 330 / sr), loK = lpk(4800, sr), bodyK = lpk(1100, sr), bodyHk = lpk(240, sr)
-    // snow state
-    let svLow = 0, svBand = 0, hush = 0, hushHp = 0
-    const hushK = lpk(2600, sr), hushHk = lpk(700, sr)
+    // wind state: two resonant voices (the howl) and a soft, airy gust layer
+    let aLow = 0, aBand = 0, bLow = 0, bBand = 0, gLp = 0, gHp = 0
+    const gK = lpk(1400, sr), gH = lpk(320, sr)
     for (let i = 0; i < len; i++) {
       const t = i / sr, w = R() * 2 - 1
       let v = 0
@@ -66,13 +64,16 @@ export function* renderNature(kind: NatureKind, sr: number, seconds = 30, seed =
         const pink = (p0 + p1 + p2 + w * 0.5362) * 0.2
         v = kind === 'brown-deep' ? b * 3.4 : (b * 2.6 + pink * 0.35) * (0.85 + 0.15 * drift(t, 4))
       } else {
-        // soft wind outside: band-pass noise whose center slowly wanders (a gentle "whoo"), quiet and muffled
-        const gust = drift(t, 4.5, ch * 0.2)
-        const fc = 230 + 420 * gust, f = 2 * Math.sin(Math.PI * fc / sr)
-        svLow += f * svBand; const high = w - svLow - 0.55 * svBand; svBand += f * high
-        // falling snow: a faint, steady airy hush
-        hush += hushK * (w - hush); hushHp += hushHk * (hush - hushHp)
-        v = svBand * (0.05 + 0.11 * gust * gust) + (hush - hushHp) * 0.05
+        // slow howling wind: narrow, resonant bands of noise whose pitch rises and falls over many seconds
+        const swell = drift(t, 7, ch * 0.15), slow = drift(t, 11, 2 + ch * 0.1)
+        const fa = 280 + 380 * swell + 60 * Math.sin(t * 0.9), fb = fa * 1.48 + 40 * slow
+        const ka = 2 * Math.sin(Math.PI * fa / sr), kb = 2 * Math.sin(Math.PI * fb / sr)
+        aLow += ka * aBand; aBand += ka * (w - aLow - 0.07 * aBand)
+        bLow += kb * bBand; bBand += kb * (w - bLow - 0.1 * bBand)
+        // gusts: soft air in the mid band (high-passed so it never rumbles like brown noise)
+        gLp += gK * (w - gLp); gHp += gH * (gLp - gHp)
+        const level = 0.15 + 0.85 * swell * swell
+        v = (aBand * 0.06 + bBand * 0.03) * level + (gLp - gHp) * 0.35 * (0.3 + 0.7 * swell)
       }
       d[i] = v
       if ((i & 8191) === 0) yield
@@ -125,63 +126,24 @@ export function* renderNature(kind: NatureKind, sr: number, seconds = 30, seed =
   }
 
   if (kind.startsWith('snow')) {
-    // the fireplace: a soft warm roar, clusters of tiny crackles, and the odd louder pop
-    let roar = 0, roarHp = 0, ce = 0, c1 = 0, c1x = 0, c2 = 0
-    const roarK = lpk(480, sr), roarH = lpk(90, sr), ceK = Math.exp(-1 / (sr * 0.0009)), cHp = Math.exp(-TAU * 1100 / sr), cLp = lpk(7000, sr)
-    const pops: { f: number; a: number; age: number; ph: number }[] = []
+    // the fireplace: crackles only, in bursts, mostly tiny with the odd sharp snap (no booms, no roar)
+    let ce = 0, c1 = 0, c1x = 0, c2 = 0, snap = 0
+    const ceK = Math.exp(-1 / (sr * 0.0008)), snapK = Math.exp(-1 / (sr * 0.003)), cHp = Math.exp(-TAU * 1300 / sr), cLp = lpk(7500, sr)
     for (let i = 0; i < len; i++) {
       const t = i / sr, w = R() * 2 - 1
-      const flick = 0.55 + 0.45 * drift(t, 0.45, 3)
-      roar += roarK * (w - roar); roarHp += roarH * (roar - roarHp)
-      let v = (roar - roarHp) * 0.55 * flick
-      // crackles come in bursts: a fast-wandering rate between a few and a couple hundred per second
-      const burst = drift(t, 0.6, 5), rate = 6 + 220 * burst * burst * burst
-      if (R() < rate / sr) { const a = R(); ce += 0.2 + a * a * a * a * 1.6 }
-      ce *= ceK
-      const cr = w * ce
+      const burst = drift(t, 0.55, 5) * (0.5 + 0.5 * drift(t, 6, 9)), rate = 4 + 240 * burst * burst * burst
+      if (R() < rate / sr) { const a = R(); ce += 0.15 + a * a * a * a * 1.4 }
+      if (R() < 0.5 / sr) snap += 1.2 + R() * 1.5
+      ce *= ceK; snap *= snapK
+      const cr = w * (ce + snap)
       c1 = cHp * (c1 + cr - c1x); c1x = cr; c2 += cLp * (c1 - c2)
-      v += c2 * 0.5
-      if (R() < 0.35 / sr) pops.push({ f: 160 + R() * 280, a: 0.25 + R() * 0.35, age: 0, ph: 0 })
-      for (let k = pops.length - 1; k >= 0; k--) {
-        const p = pops[k]; p.age += 1 / sr; p.ph += TAU * p.f / sr
-        v += (Math.sin(p.ph) * Math.exp(-p.age / 0.022) + w * Math.exp(-p.age / 0.0025)) * p.a
-        if (p.age > 0.15) pops.splice(k, 1)
-      }
-      mono[i] = v
+      mono[i] = c2
       if ((i & 8191) === 0) yield
     }
-    // set the fire's level from its own loudness, a bit left of center, close
+    // set the fire's level from its own loudness, a little left of center, close by
     let fs = 0
     for (let i = 0; i < len; i++) { fs += mono[i] * mono[i]; if ((i & 65535) === 0) yield }
-    place(-0.18, 0.075 / Math.max(Math.sqrt(fs / len), 1e-9))
-
-    // faint sleigh bells far away, on some takes
-    if (kind === 'snow-fire' && R() < 0.6) {
-      const t0 = 3 + R() * Math.max(1, seconds - 10), span = 3.2 + R() * 1.5, i0 = Math.floor(t0 * sr)
-      const bells = Array.from({ length: 4 }, () => 2600 + R() * 1800)
-      const parts = [1, 2.32, 4.25, 6.63], pa = [1, 0.5, 0.28, 0.14]
-      const hits: { at: number; a: number; bell: number }[] = []
-      for (let at = 0; at < span; at += 0.12 + (hits.length % 2 ? 0.05 : 0) + R() * 0.02) hits.push({ at, a: 0.5 + R() * 0.5, bell: Math.floor(R() * 4) })
-      const dur = Math.floor((span + 0.6) * sr)
-      for (let j = 0; j < dur && i0 + j < len; j++) {
-        const t = j / sr
-        const swell = Math.sin(Math.PI * Math.min(1, t / (span + 0.4))) // drifts in and away
-        let v = 0
-        for (const h of hits) {
-          const dt = t - h.at
-          if (dt < 0 || dt > 0.45) continue
-          const f = bells[h.bell], e = h.a * Math.exp(-dt / 0.11)
-          for (let p = 0; p < 4; p++) v += Math.sin(TAU * f * parts[p] * dt) * pa[p] * e
-        }
-        mono[i0 + j] = v * swell
-        if ((j & 8191) === 0) yield
-      }
-      // distance: soften the top and add a little room
-      let s = 0
-      const k = lpk(3200, sr), d1 = Math.floor(sr * 0.037), d2 = Math.floor(sr * 0.061)
-      for (let i = i0; i < Math.min(len, i0 + dur + sr); i++) { s += k * (mono[i] - s); mono[i] = s + (i - d1 >= 0 ? mono[i - d1] * 0.32 : 0) + (i - d2 >= 0 ? mono[i - d2] * 0.2 : 0); if ((i & 8191) === 0) yield }
-      place(0.35, 0.06)
-    }
+    place(-0.18, 0.06 / Math.max(Math.sqrt(fs / len), 1e-9))
   }
 
   // ---------- soft-limit and short fades for crossfading ----------
