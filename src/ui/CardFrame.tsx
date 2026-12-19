@@ -49,6 +49,20 @@ ${fit ? '<style>html,body{height:100%}body{display:flex;align-items:center;justi
 <style>.card{background:transparent!important;color:${color}!important;font-family:${face.family}!important;font-size:${fit ? 'var(--fs,32px)' : fontSize + 'px'}!important;margin:0!important;padding:0!important;line-height:${face.lh}!important;letter-spacing:${face.ls}}
 .fit{line-height:${face.fitLh}!important}
 .fit .io-occ{position:relative!important}.fit .io-occ>div{position:absolute!important}
+/* Normalize deck styling that fights Memora's layout: pixel line heights that overlap once text is enlarged,
+   fixed heights, floats, pinned elements and narrow or left-aligned blocks that pull text off center.
+   Image occlusion (Memora's and the Anki add-on's) keeps its own positioning. */
+body :not(sub):not(sup):not(.io-occ):not(.io-occ *):not(.io):not(.io *){line-height:inherit!important}
+body :is(div,p,span,section,article,font,b,i,u,strong,em,a,li,blockquote):not(.io-occ):not(.io-occ *):not(.io):not(.io *){height:auto!important;max-height:none!important;min-height:0!important;float:none!important;position:static!important}
+body :is(div,p,section,article,blockquote):not(.io-occ):not(.io-occ *):not(.io):not(.io *){width:auto!important;max-width:100%!important;margin-left:0!important;margin-right:0!important;text-align:center!important}
+body :is(ul,ol){display:inline-block;text-align:left!important;margin:.35em auto!important;padding-left:1.25em!important}
+body li{text-align:left!important}
+body table{margin-left:auto!important;margin-right:auto!important}
+.fit :not(sub):not(sup):not(math):not(math *):not(.io-occ):not(.io-occ *):not(.io):not(.io *){font-size:1em!important}
+.fit :is(h1,h2,h3){font-size:1.2em!important}
+.fit hr~*,.fit #answer~*,.fit #extra,.fit .extra,.fit hr~* *,.fit #extra *,.fit .extra *{font-size:.7em!important}
+.fit hr~* *,.fit #extra *,.fit .extra *{font-size:1em!important}
+.fit hr~*,.fit #extra,.fit .extra{line-height:1.45!important}
 hr,hr#answer{border:0!important;height:2px!important;opacity:1!important;background:linear-gradient(90deg,transparent,${cssVar('--accent') || '#FF9F1C'},transparent)!important;border-radius:2px;transform-origin:50% 50%;animation:hr-in .7s cubic-bezier(.2,.8,.2,1) both}
 @keyframes hr-in{from{transform:scaleX(0);opacity:0}to{transform:scaleX(1);opacity:1}}@media (prefers-reduced-motion:reduce){hr{animation:none}}
 .cloze{background:${onAccent ? 'rgba(255,255,255,.85)' : `color-mix(in srgb, ${cssVar('--accent')} 30%, transparent)`}!important;color:${onAccent ? '#111' : color}!important;box-shadow:inset 0 -2px 0 ${cssVar('--accent')};border-radius:6px;padding:0 4px;font-weight:600;-webkit-box-decoration-break:clone;box-decoration-break:clone}.cloze *{color:inherit!important;background:transparent!important}</style>

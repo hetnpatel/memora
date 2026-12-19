@@ -169,9 +169,11 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
   const blockDone = pomo.phase !== 'focus' && !!pomo.endsAt
   const barP = blockDone ? 1 : progress
   const finishing = pomo.phase !== 'focus' && !!card && left > 0 && !graceDone
-  if (pomo.phase !== 'focus' && pomo.endsAt && !finishing && !(overtime && left > 0)) {
-    return <BreakRecap ambient={settings.ambient} setAmbient={(a) => update({ ambient: a })} pomo={pomo} short={min < settings.focusMin} timer={timer} left={left <= 5 ? left : 0} onFinish={() => setOvertime(true)} onNext={() => pomo.dispatch({ type: pomo.phase === 'break' ? 'skip' : 'start', now: Date.now() })} />
-  }
+  // (decided here, returned below once every hook has run: React needs the same hooks on every render)
+  const showRecap = pomo.phase !== 'focus' && !!pomo.endsAt && !finishing && !(overtime && left > 0)
+  const recap = !showRecap ? null : (
+    <BreakRecap ambient={settings.ambient} setAmbient={(a) => update({ ambient: a })} pomo={pomo} short={min < settings.focusMin} timer={timer} left={left <= 5 ? left : 0} onFinish={() => setOvertime(true)} onNext={() => pomo.dispatch({ type: pomo.phase === 'break' ? 'skip' : 'start', now: Date.now() })} />
+  )
 
   const cur = queue?.[0]
   const deckName = cur ? cur.deck.split('::')[0] : ''
@@ -210,6 +212,7 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
     const r = b.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2)
     b.style.setProperty('--mx', `${Math.max(-4, Math.min(4, dx * 0.18))}px`); b.style.setProperty('--my', `${Math.max(-3, Math.min(3, dy * 0.22))}px`); lastMag.current = b
   }
+  if (recap) return recap
   const Body = mode === 'audio' ? Audio : mode === 'classic' ? Classic : Glance
   return (
     <main className={`page study${settings.studyFocus ? ' focus-mode' : ''}`} style={{ height: '100%', position: 'relative', ['--topic-color' as string]: topic ? topicColor(topic) : undefined }}>

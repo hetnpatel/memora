@@ -18,7 +18,7 @@ type Tile = { label: string; Icon: () => React.JSX.Element; act: () => void }
 
 /**
  * Start a focus block, or open More: a sheet with quick sessions and every other action.
- * With phone navigation set to "Start + More", the sheet also holds Insights, Browse and Settings.
+ * On phones the sheet also holds Insights, Browse and Settings (phones have no side menu).
  */
 const SOUNDS: [Ambient, string][] = [['off', 'Off'], ['lofi', 'Lo-fi beats'], ['piano', 'Ambient piano'], ['fireside', 'Fireside lo-fi'], ['rain', 'Rainstorm'], ['brown', 'Brown noise']]
 
@@ -58,7 +58,8 @@ export default function StartBar({ settings, onStart, inline = false, onAmbient 
   }, [open, adding, inline])
 
   const nav = (to: string) => { setOpen(false); go(to) }
-  const sheetNav = settings.navStyle === 'sheet'
+  // Insights, Browse and Settings live in the menu on iPad and laptop; only the phone sheet (no menu there) repeats them
+  const sheetNav = !inline && settings.navStyle === 'sheet'
   const tiles: Tile[] = [
     ...(sheetNav ? [{ label: 'Insights', Icon: IOrbit, act: () => nav('/insights') }, { label: 'Browse', Icon: ISearch, act: () => nav('/browse') }] : []),
     { label: 'Add card', Icon: IAdd, act: () => { setOpen(false); setAdding(true) } },

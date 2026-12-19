@@ -39,8 +39,8 @@ export default function BreakRecap({ pomo, short, timer, onNext, left = 0, onFin
           <p className="muted" style={{ margin: 0, textAlign: 'center' }}>{onBreak ? breakPrompt(blockNo) : 'Break’s over. Start the next block when you’re ready.'}</p>
         </section>
       )}
-      <div className="row" role="radiogroup" aria-label="Focus sound for the next block" style={{ justifyContent: 'center', gap: 6 }}>
-        {SOUNDS.map(([id, label]) => <button key={id} role="radio" aria-checked={ambient === id} className="pill" onClick={() => setAmbient(id)} style={{ background: ambient === id ? 'var(--primary)' : 'var(--card)', color: ambient === id ? 'var(--on-primary)' : 'var(--text)', padding: '9px 14px' }}>{label}</button>)}
+      <div className="sound-grid" role="radiogroup" aria-label="Focus sound for the next block">
+        {SOUNDS.map(([id, label]) => <button key={id} role="radio" aria-checked={ambient === id} onClick={() => setAmbient(id)}>{label}</button>)}
       </div>
       {left > 0 && onFinish && <button className="btn btn-accent" onClick={onFinish}>Finish the last {left} {left === 1 ? 'card' : 'cards'}</button>}
       <div className="row">

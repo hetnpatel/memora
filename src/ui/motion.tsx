@@ -45,8 +45,8 @@ export function Splash() {
     try { sessionStorage.setItem('splash', '1') } catch { /* ignore */ }
     const root = document.documentElement
     const a = setTimeout(() => { setStage('out'); root.classList.add('revealing') }, 2900)
-    const b = setTimeout(() => setStage('done'), 3450)
-    const c = setTimeout(() => root.classList.remove('revealing'), 3800)
+    const b = setTimeout(() => setStage('done'), 3550)
+    const c = setTimeout(() => root.classList.remove('revealing'), 3700)
     return () => { clearTimeout(a); clearTimeout(b); clearTimeout(c) }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   if (stage === 'done') return null

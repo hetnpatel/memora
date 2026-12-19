@@ -404,8 +404,8 @@ h1, h2, .lh-headline { letter-spacing: -.03em; }
 .get-started p { margin: 0; }
 
 /* Opening animation: the logo unfolds, then hands over to the home screen */
-.splash { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: var(--bg); transition: opacity .45s ease, backdrop-filter .45s; }
-.splash-mark { display: flex; flex-direction: column; align-items: center; gap: 16px; transition: transform .5s cubic-bezier(.6,0,.2,1), opacity .45s; }
+.splash { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: var(--bg); transition: opacity .5s ease .12s; }
+.splash-mark { display: flex; flex-direction: column; align-items: center; gap: 16px; transition: transform .62s cubic-bezier(.7,0,.25,1), opacity .4s ease .2s; }
 .splash-word { font-size: 22px; font-weight: 600; letter-spacing: -.03em; animation: word-in .5s ease-out 2.25s both; }
 /* opening: trace the spiral twice (faint, then bright and glowing, winding ever smaller), then fill the folds */
 .splash-svg { display: block; overflow: visible; }
@@ -419,13 +419,16 @@ h1, h2, .lh-headline { letter-spacing: -.03em; }
 @keyframes sp-in { to { opacity: 1; } }
 @keyframes sp-out { to { opacity: 0; } }
 .splash.leaving { opacity: 0; }
-.splash.leaving .splash-mark { transform: scale(.96); opacity: 0; }
+/* the logo expands toward you and the home screen opens up out of it */
+.splash.leaving .splash-mark { transform: scale(9); opacity: 0; }
+.splash.leaving .splash-word { opacity: 0; transition: opacity .15s; }
 .logo-anim .logo-tile { animation: tile-in .45s cubic-bezier(.2,.9,.3,1.15) both; transform-origin: 50px 50px; }
 .logo-anim .logo-fold { animation: fold-in .55s cubic-bezier(.2,1.1,.3,1) both; }
 @keyframes tile-in { from { transform: scale(.6); opacity: 0; } }
 @keyframes fold-in { from { transform: rotate(-120deg) scale(.2); opacity: 0; } }
 @keyframes word-in { from { opacity: 0; transform: translateY(8px); } }
-.revealing .page, .revealing .side-nav, .revealing .top-bar, .revealing .bottom-nav { animation: reveal .6s cubic-bezier(.2,.8,.2,1) both; }
+.revealing .page, .revealing .side-nav, .revealing .top-bar, .revealing .bottom-nav { animation: open-up .7s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes open-up { from { opacity: 0; transform: scale(.94); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
 .revealing .page { animation-delay: .05s; }
 @keyframes reveal { from { opacity: 0; transform: translateY(14px) scale(.99); } }
 
@@ -644,12 +647,16 @@ h1, h2, .lh-headline { letter-spacing: -.03em; }
 
 /* iPad and laptop: the greeting and cards line up with the search bar, and move right with it when the menu opens */
 @media (min-width: 700px) {
-  .with-nav-main > .top-bar, .with-nav-main > .page:is(.home, .lhome) { max-width: 1280px; margin: 0; padding-right: 18px; box-sizing: border-box; }
-  .with-nav-main > .top-bar { padding-left: 18px; }
-  .with-nav-main > .page:is(.home, .lhome) { padding-left: 80px; transition: padding-left .42s cubic-bezier(.2,.8,.2,1); }
-  [data-menu='open'] .with-nav-main > .page:is(.home, .lhome) { padding-left: 18px; }
+  /* The search bar is centered on screen: the right side mirrors the logo's space on the left */
+  .with-nav-main > .top-bar { max-width: none; margin: 0; padding-left: 18px; padding-right: 80px; box-sizing: border-box; transition: padding-right .42s cubic-bezier(.2,.8,.2,1); }
+  .with-nav-main > .top-bar .top-search { max-width: 1280px; margin-left: auto; margin-right: auto; }
+  [data-menu='open'] .with-nav-main > .top-bar { padding-right: 18px; }
+  /* Home lines up with the search bar on both sides */
+  .with-nav-main > .page:is(.home, .lhome) { max-width: 1440px; margin: 0 auto; padding-left: 80px; padding-right: 80px; box-sizing: border-box; transition: padding .42s cubic-bezier(.2,.8,.2,1); }
+  [data-menu='open'] .with-nav-main > .page:is(.home, .lhome) { max-width: 1316px; padding-left: 18px; padding-right: 18px; }
   /* Browse, Insights and Settings sit centered in the space beside the menu */
-  .with-nav-main > .page:not(.home):not(.lhome) { margin-left: auto; margin-right: auto; padding-left: 18px; padding-right: 18px; box-sizing: border-box; }
+  .with-nav-main > .page:not(.home):not(.lhome) { margin-left: auto; margin-right: auto; padding-left: 18px; padding-right: 18px; box-sizing: border-box; width: calc(100% - 124px); }
+  [data-menu='open'] .with-nav-main > .page:not(.home):not(.lhome) { width: 100%; }
 }
 @media (min-width: 700px) and (prefers-reduced-motion: reduce) { .with-nav-main > .page:is(.home, .lhome) { transition: none; } }
 
@@ -902,3 +909,33 @@ button.side-me:hover { background: color-mix(in srgb, var(--card) 80%, transpare
 @keyframes beat { 0% { transform: scale(1.14); } 35% { transform: scale(1); } 100% { transform: scale(1); } }
 @media (prefers-reduced-motion: reduce) { .lh-topics .mastery-fill, .sound-btn.playing .pill svg { animation: none; } .review-head .pill { translate: none; } }
 .page.study > .review-head { position: relative; z-index: 25; }
+
+/* Break screen sounds: an even grid, every button the same size */
+.sound-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: 1fr; gap: 8px; width: 100%; max-width: 520px; margin: 0 auto; }
+.sound-grid button { min-height: 46px; padding: 8px 10px; border-radius: 16px; font-size: 14px; font-weight: 500; background: var(--card); color: var(--text); border: 1px solid color-mix(in srgb, var(--line) 80%, transparent); box-shadow: 0 1px 2px rgba(16,24,40,.04); transition: background .2s, color .2s, border-color .2s, transform .15s; }
+.sound-grid button:hover { border-color: color-mix(in srgb, var(--text) 22%, transparent); }
+.sound-grid button:active { transform: scale(.97); }
+.sound-grid button[aria-checked='true'] { background: var(--primary); color: var(--on-primary); border-color: transparent; }
+@media (max-width: 460px) { .sound-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.sound-grid button { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* What happened: roomier, and the three answers are clearly buttons, filled with a tint of the palette color */
+.why-panel { padding: 14px 14px 14px 22px !important; gap: 14px !important; border-radius: 24px !important; min-height: 76px; }
+.why-title { font-size: 15px !important; font-weight: 500; color: var(--text) !important; white-space: nowrap; }
+.why-opts { gap: 10px !important; }
+.why-opts button { min-height: 50px !important; padding: 6px 14px !important; border-radius: 16px !important; font-size: 15px !important; font-weight: 500; color: var(--text) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 30%, var(--card)), color-mix(in srgb, var(--accent) 20%, var(--card))) !important;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent) !important;
+  box-shadow: 0 8px 18px -12px color-mix(in srgb, var(--accent) 80%, transparent), inset 0 1px 0 rgba(255,255,255,.6) !important; }
+.why-opts button svg { color: color-mix(in srgb, var(--accent) 60%, var(--text)) !important; }
+.why-opts button:hover { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 42%, var(--card)), color-mix(in srgb, var(--accent) 30%, var(--card))) !important; box-shadow: 0 12px 22px -12px color-mix(in srgb, var(--accent) 90%, transparent), inset 0 1px 0 rgba(255,255,255,.7) !important; }
+.why-opts button:hover svg { color: var(--text) !important; }
+.why-opts button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+[data-theme='dark'] .why-opts button { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 30%, #1b1d22), color-mix(in srgb, var(--accent) 20%, #1b1d22)) !important; border-color: color-mix(in srgb, var(--accent) 50%, transparent) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.08) !important; }
+@media (max-width: 560px) {
+  .why-panel { flex-wrap: wrap; padding: 12px !important; gap: 10px !important; border-radius: 20px !important; }
+  .why-title { position: static !important; width: auto !important; height: auto !important; clip: auto !important; overflow: visible !important; flex: 1; padding-left: 6px; font-size: 14px !important; }
+  .why-opts { order: 3; flex-basis: 100%; gap: 6px !important; }
+  .why-opts button { min-height: 46px !important; font-size: 13.5px !important; padding: 4px 6px !important; white-space: nowrap; }
+}
+@media (max-width: 420px) { .why-opts button svg { display: none; } }
