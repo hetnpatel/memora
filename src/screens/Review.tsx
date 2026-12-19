@@ -24,6 +24,7 @@ import Glance from './modes/Glance'
 import Classic from './modes/Classic'
 import Audio from './modes/Audio'
 import BreakRecap from './BreakRecap'
+import UpNext from './UpNext'
 import { playAmbient, stopAmbient } from '../core/ambient'
 import { shouldSuggestBreak } from '../core/adaptive'
 
@@ -196,6 +197,7 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
       ) : card ? (
         <Body key={`${card.key}:${seq}`} card={card} intervals={intervals} onGrade={onGrade} timer={timer} left={queue?.length ?? 0} />
       ) : <SkeletonCard />}
+      {card && <UpNext queue={queue} remainingMs={pomo.remainingMs} progress={progress} focus={pomo.phase === 'focus'} block={pomo.block} focusMin={min} />}
       {why && (
         <aside key={why.id} className="why-panel" style={whyAt} role="group" aria-label="What happened with this card?">
           <span className="why-title">What happened?</span>

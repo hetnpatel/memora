@@ -64,7 +64,7 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
           <legend style={{ padding: 0, marginBottom: 8 }}>Color palette</legend>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 8 }}>
             {PALETTES.map(([id, label, hex, comp]) => (
-              <label key={id} className="pill" style={{ flex: 1, justifyContent: 'center', cursor: 'pointer', background: s.palette === id ? 'var(--primary)' : 'var(--soft)', color: s.palette === id ? 'var(--on-primary)' : 'var(--text)' }}>
+              <label key={id} className="pill palette-opt" style={{ justifyContent: 'flex-start', cursor: 'pointer', background: s.palette === id ? 'var(--primary)' : 'var(--soft)', color: s.palette === id ? 'var(--on-primary)' : 'var(--text)' }}>
                 <input type="radio" name="palette" value={id} checked={s.palette === id} onChange={() => update({ palette: id })} style={{ position: 'absolute', opacity: 0, width: 1, height: 1 }} />
                 <span aria-hidden="true" className="swatch" style={{ background: `linear-gradient(135deg, ${hex} 50%, ${comp} 50%)` }} />{label}
               </label>
@@ -95,8 +95,8 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
         </label>
         <label className="row" style={{ justifyContent: 'space-between' }}>
           <span>Focus sound</span>
-          <select value={s.ambient} onChange={(e) => update({ ambient: e.target.value as Settings['ambient'] })} className="select" style={{ width: fit({ off: 'Off', brown: 'Brown noise', rain: 'Rainstorm', snow: 'Snow & fire', lofi: 'Lo-fi beats', piano: 'Ambient piano' }[s.ambient]) }}>
-            <option value="off">Off</option><option value="brown">Brown noise</option><option value="rain">Rainstorm</option><option value="snow">Snow &amp; fire</option><option value="lofi">Lo-fi beats</option><option value="piano">Ambient piano</option>
+          <select value={s.ambient} onChange={(e) => update({ ambient: e.target.value as Settings['ambient'] })} className="select" style={{ width: fit({ off: 'Off', brown: 'Brown noise', rain: 'Rainstorm', lofi: 'Lo-fi beats', piano: 'Ambient piano' }[s.ambient]) }}>
+            <option value="off">Off</option><option value="brown">Brown noise</option><option value="rain">Rainstorm</option><option value="lofi">Lo-fi beats</option><option value="piano">Ambient piano</option>
           </select>
         </label>
         <label className="row" style={{ justifyContent: 'space-between' }}>

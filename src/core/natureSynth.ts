@@ -4,11 +4,10 @@
  *               random, occasional thunder (none, one or two rolls per take; some close, some far)
  *  brown-deep:  classic deep brown noise
  *  brown-soft:  brown noise with a little air on top, gently breathing
- *  snow-fire:   cozy cabin: a slow, soft wind outside and a gently crackling fire inside (calm, for focus)
  * Levels are set by loudness of the bed (not by peaks), so takes with and without thunder match.
  * Generators, so long renders can hand the thread back between chunks.
  */
-export type NatureKind = 'rain-storm' | 'brown-deep' | 'brown-soft' | 'snow-fire'
+export type NatureKind = 'rain-storm' | 'brown-deep' | 'brown-soft'
 
 function rng(seed: number) {
   return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
@@ -32,9 +31,6 @@ export function* renderNature(kind: NatureKind, sr: number, seconds = 30, seed =
     let env = 0, h1 = 0, h1x = 0, h2 = 0, h2x = 0, lo = 0, lo2 = 0, body = 0, bodyHp = 0
     const plip: { f: number; a: number; tau: number; age: number; ph: number }[] = []
     const envK = Math.exp(-1 / (sr * 0.0035)), hpA = Math.exp(-TAU * 330 / sr), loK = lpk(4800, sr), bodyK = lpk(1100, sr), bodyHk = lpk(240, sr)
-    // wind state: two resonant voices (the howl) and a soft, airy gust layer
-    let aLow = 0, aBand = 0, bLow = 0, bBand = 0, gLp = 0, gHp = 0
-    const gK = lpk(1400, sr), gH = lpk(320, sr)
     for (let i = 0; i < len; i++) {
       const t = i / sr, w = R() * 2 - 1
       let v = 0
@@ -63,17 +59,6 @@ export function* renderNature(kind: NatureKind, sr: number, seconds = 30, seed =
         p0 = 0.99886 * p0 + w * 0.0555179; p1 = 0.99332 * p1 + w * 0.0750759; p2 = 0.969 * p2 + w * 0.153852
         const pink = (p0 + p1 + p2 + w * 0.5362) * 0.2
         v = kind === 'brown-deep' ? b * 3.4 : (b * 2.6 + pink * 0.35) * (0.85 + 0.15 * drift(t, 4))
-      } else {
-        // slow howling wind: narrow, resonant bands of noise whose pitch rises and falls over many seconds
-        const swell = drift(t, 12, ch * 0.15), slow = drift(t, 17, 2 + ch * 0.1)
-        const fa = 260 + 240 * swell + 25 * Math.sin(t * 0.45), fb = fa * 1.48 + 30 * slow
-        const ka = 2 * Math.sin(Math.PI * fa / sr), kb = 2 * Math.sin(Math.PI * fb / sr)
-        aLow += ka * aBand; aBand += ka * (w - aLow - 0.16 * aBand)
-        bLow += kb * bBand; bBand += kb * (w - bLow - 0.22 * bBand)
-        // gusts: soft air in the mid band (high-passed so it never rumbles like brown noise)
-        gLp += gK * (w - gLp); gHp += gH * (gLp - gHp)
-        const level = 0.45 + 0.4 * swell
-        v = (aBand * 0.06 + bBand * 0.025) * level + (gLp - gHp) * 0.3 * (0.55 + 0.35 * swell)
       }
       d[i] = v
       if ((i & 8191) === 0) yield
@@ -83,7 +68,7 @@ export function* renderNature(kind: NatureKind, sr: number, seconds = 30, seed =
   // ---------- level the bed by loudness, so every take sits at the same level ----------
   let sum = 0
   for (const d of out) for (let i = 0; i < len; i++) { sum += d[i] * d[i]; if ((i & 65535) === 0) yield }
-  const bedRms = kind.startsWith('snow') ? 0.06 : kind === 'rain-storm' ? 0.13 : 0.16
+  const bedRms = kind === 'rain-storm' ? 0.13 : 0.16
   const g = bedRms / Math.max(Math.sqrt(sum / (len * 2)), 1e-9)
   for (const d of out) for (let i = 0; i < len; i++) { d[i] *= g; if ((i & 65535) === 0) yield }
 
@@ -123,29 +108,6 @@ export function* renderNature(kind: NatureKind, sr: number, seconds = 30, seed =
       }
     }
     if (starts.length) place(R() * 0.6 - 0.3, 1)
-  }
-
-  if (kind.startsWith('snow')) {
-    // the fireplace: crackles only, in bursts, mostly tiny with the odd sharp snap (no booms, no roar)
-    let ce = 0, c1 = 0, c1x = 0, c2 = 0, snap = 0
-    const ceK = Math.exp(-1 / (sr * 0.0009)), snapK = Math.exp(-1 / (sr * 0.003)), cHp = Math.exp(-TAU * 1100 / sr), cLp = lpk(5200, sr)
-    for (let i = 0; i < len; i++) {
-      const t = i / sr, w = R() * 2 - 1
-      // unhurried: a few soft crackles a second, gently gathering and settling
-      const burst = drift(t, 2.2, 5) * (0.5 + 0.5 * drift(t, 9, 9)), rate = 1.5 + 26 * burst * burst
-      if (R() < rate / sr) { const a = R(); ce += 0.25 + a * a * a * 0.9 }
-      if (R() < 0.1 / sr) snap += 0.8 + R() * 0.6
-      ce *= ceK; snap *= snapK
-      const cr = w * (ce + snap)
-      c1 = cHp * (c1 + cr - c1x); c1x = cr; c2 += cLp * (c1 - c2)
-      mono[i] = c2
-      if ((i & 8191) === 0) yield
-    }
-    // set the fire's level from its own loudness, a little left of center, close by
-    let fs = 0, fp = 0
-    for (let i = 0; i < len; i++) { fs += mono[i] * mono[i]; fp = Math.max(fp, Math.abs(mono[i])); if ((i & 65535) === 0) yield }
-    // quiet on average, and no single crackle allowed to jump out
-    place(-0.18, Math.min(0.028 / Math.max(Math.sqrt(fs / len), 1e-9), 0.15 / Math.max(fp, 1e-9)))
   }
 
   // ---------- soft-limit and short fades for crossfading ----------

@@ -1,6 +1,6 @@
 import { renderLofi } from './lofiSynth'
 import { renderNature } from './natureSynth'
-export type Ambient = 'off' | 'brown' | 'rain' | 'snow' | 'lofi' | 'piano'
+export type Ambient = 'off' | 'brown' | 'rain' | 'lofi' | 'piano'
 
 let ctx: AudioContext | undefined
 let master: GainNode | undefined
@@ -16,8 +16,8 @@ function* make(c: AudioContext, kind: Ambient): Generator<void, AudioBuffer> {
     buf.copyToChannel(L as Float32Array<ArrayBuffer>, 0); buf.copyToChannel(R as Float32Array<ArrayBuffer>, 1)
     return buf
   }
-  // Rain with occasional thunder, deep brown noise, and soft snow by a crackling fire
-  const [L, R] = yield* renderNature(kind === 'rain' ? 'rain-storm' : kind === 'snow' ? 'snow-fire' : 'brown-deep', c.sampleRate, kind === 'brown' ? 20 : 30)
+  // Rain with occasional thunder, or deep brown noise
+  const [L, R] = yield* renderNature(kind === 'rain' ? 'rain-storm' : 'brown-deep', c.sampleRate, kind === 'rain' ? 30 : 20)
   const buf = c.createBuffer(2, L.length, c.sampleRate)
   buf.copyToChannel(L as Float32Array<ArrayBuffer>, 0); buf.copyToChannel(R as Float32Array<ArrayBuffer>, 1)
   return buf
