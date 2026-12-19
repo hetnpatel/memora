@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { Info } from 'lucide-react'
 import { listDecks } from '../core/study'
 import { DEFAULTS, go, type Mode, type Palette, type Settings } from '../settings'
 import Stepper from '../ui/Stepper'
@@ -27,16 +28,31 @@ const num = (label: string, value: number, min: number, max: number, set: (n: nu
 export default function SettingsScreen({ settings: s, update }: { settings: Settings; update: (p: Partial<Settings>) => void }) {
   const [decks, setDecks] = useState<{ deck: string; cards: number }[]>([])
   useEffect(() => { listDecks().then(setDecks) }, [])
+  // Tapping your name in the menu opens Settings with the name ready to edit
+  const [name, setName] = useState(s.name)
+  const nameBox = useRef<HTMLInputElement>(null)
+  useEffect(() => { if (location.hash.includes('edit=name')) { nameBox.current?.focus(); nameBox.current?.select(); nameBox.current?.scrollIntoView({ block: 'center' }) } }, [])
   return (
     <main className="page" style={{ maxWidth: 640 }}>
       <header className="row" style={{ justifyContent: 'space-between' }}>
         <h1 style={{ margin: 0, fontSize: 30, fontWeight: 400 }}>Settings</h1>
-        <button className="pill btn-soft nav-close" aria-label="Close" onClick={() => go('/')}><IX /></button>
+        <span className="row" style={{ gap: 8 }}>
+          <button className="pill btn-soft icon-pill" aria-label="Quick start guide" title="Quick start guide" onClick={() => go('/guide')}><Info size={19} strokeWidth={1.9} /></button>
+          <button className="pill btn-soft nav-close" aria-label="Close" onClick={() => go('/')}><IX /></button>
+        </span>
       </header>
+      <section className="card profile" id="profile">
+        <span className="avatar profile-avatar" aria-hidden="true">{(name || '?').charAt(0).toUpperCase()}</span>
+        <label className="profile-name">
+          <span className="muted" style={{ fontSize: 13 }}>Your name</span>
+          <input ref={nameBox} value={name} maxLength={40} placeholder="Add your name" autoComplete="given-name"
+            onChange={(e) => setName(e.target.value)} onBlur={() => update({ name: name.trim().replace(/\s+/g, ' ') })}
+            onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
+        </label>
+      </section>
       <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div className="row" style={{ gap: 10 }}>
           <button className="btn btn-soft" style={{ flex: 1, background: 'var(--soft)' }} onClick={() => go('/import')}>Import a deck</button>
-          <button className="btn btn-soft" style={{ flex: 1, background: 'var(--soft)' }} onClick={() => go('/guide')}>Quick start guide</button>
         </div>
         <div className="row" style={{ justifyContent: 'space-between' }}>
           <span id="theme-l">Appearance</span>
@@ -56,12 +72,6 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
           </div>
         </fieldset>
         {toggle('Mix topics', s.mixTopics, (v) => update({ mixTopics: v }), 'Avoids long runs of one subject in a session')}
-        <div className="row" style={{ justifyContent: 'space-between' }}>
-          <span id="nav-l">Phone navigation<span className="muted" style={{ display: 'block', fontSize: 13 }}>Laptops always use the top bar</span></span>
-          <span className="seg" role="radiogroup" aria-labelledby="nav-l">
-            {([['tabs', 'Tabs'], ['sheet', 'Start + More']] as const).map(([v, l]) => <button key={v} role="radio" aria-checked={s.navStyle === v} onClick={() => update({ navStyle: v })}>{l}</button>)}
-          </span>
-        </div>
         <Stepper label="Daily goal (min)" value={s.goalMin} min={10} max={300} step={5} set={(n) => update({ goalMin: n })} />
         {num('Focus block (min)', s.focusMin, 5, 90, (n) => update({ focusMin: n }))}
         {num('Break (min)', s.breakMin, 1, 30, (n) => update({ breakMin: n }))}

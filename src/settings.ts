@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 export type Mode = 'glance' | 'classic' | 'audio'
 export type Palette = 'citrus' | 'sage' | 'ocean' | 'midnight' | 'sakura' | 'clay'
 export type Settings = { theme: 'light' | 'dark' | 'system'; goalMin: number; mixTopics: boolean; navStyle: 'tabs' | 'sheet'; name: string; onboarded: boolean; palette: Palette; ambient: 'off' | 'brown' | 'rain' | 'snow' | 'lofi' | 'piano'; reverse: boolean; bury: boolean; reviewLimit: number; deck: string; sounds: boolean; voice: string; voiceRate: number; voicePitch: number; focusMin: number; breakMin: number; newPerDay: number; mode: Mode; examDate: string }
-export const DEFAULTS: Settings = { theme: 'system', goalMin: 45, mixTopics: true, navStyle: 'tabs', name: '', onboarded: false, palette: 'citrus', ambient: 'off', reverse: false, bury: true, reviewLimit: 0, deck: '', sounds: true, voice: '', voiceRate: 1, voicePitch: 1, focusMin: 25, breakMin: 5, newPerDay: 20, mode: 'glance', examDate: '' }
+export const DEFAULTS: Settings = { theme: 'system', goalMin: 45, mixTopics: true, navStyle: 'sheet', name: '', onboarded: false, palette: 'citrus', ambient: 'off', reverse: false, bury: true, reviewLimit: 0, deck: '', sounds: true, voice: '', voiceRate: 1, voicePitch: 1, focusMin: 25, breakMin: 5, newPerDay: 20, mode: 'glance', examDate: '' }
 
 export function loadSettings(): Settings {
   try {
@@ -13,7 +13,8 @@ export function loadSettings(): Settings {
     if (saved.ambient === 'lofi-piano' || (saved.ambient as string) === 'lofi-keys') saved.ambient = 'piano'
     if (saved.ambient === 'lofi-cafe' || saved.ambient === 'lofi-night') saved.ambient = 'lofi'
     if (!saved.sv) { if (saved.theme === 'light') saved.theme = 'system'; saved.sv = 2; localStorage.setItem('settings', JSON.stringify(saved)) }
-    return { ...DEFAULTS, ...saved }
+    // phones always use Start + More now (the choice was removed from Settings)
+    return { ...DEFAULTS, ...saved, navStyle: 'sheet' }
   } catch { return DEFAULTS }
 }
 

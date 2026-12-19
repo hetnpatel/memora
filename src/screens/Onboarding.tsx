@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import Logo from '../ui/Logo'
 
 /** First open ever: ask for a name, then greet them by it. */
@@ -6,7 +6,6 @@ export default function Onboarding({ onDone }: { onDone: (name: string) => void 
   const [step, setStep] = useState<'name' | 'welcome'>('name')
   const [name, setName] = useState('')
   const clean = name.trim().replace(/\s+/g, ' ').slice(0, 40)
-  useEffect(() => { if (step !== 'welcome') return; const t = setTimeout(() => onDone(clean), 2600); return () => clearTimeout(t) }, [step]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <main className="onboard">
       {step === 'name' ? (
@@ -23,7 +22,7 @@ export default function Onboarding({ onDone }: { onDone: (name: string) => void 
           <Logo size={72} animate />
           <h1>Welcome, {clean}.</h1>
           <p className="muted">Let’s make what you learn stick. Import a deck or write your own cards whenever you’re ready.</p>
-          <button className="btn btn-primary" onClick={() => onDone(clean)}>Open Memora</button>
+          <button className="btn btn-primary" autoFocus onClick={() => onDone(clean)}>Open Memora</button>
         </section>
       )}
     </main>

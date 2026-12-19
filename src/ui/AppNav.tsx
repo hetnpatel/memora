@@ -30,7 +30,7 @@ export default function AppNav({ path, settings, menuOpen, onMenu }: { path: str
       <aside id="side-nav" className="side-nav" aria-label="Main">
         <button type="button" className="side-toggle" aria-label="Hide menu" title="Hide menu" aria-expanded={menuOpen} aria-controls="side-nav" onClick={(e) => { const kb = e.detail === 0; onMenu(); if (kb) setTimeout(() => document.querySelector<HTMLElement>('.menu-toggle')?.focus(), 60) }}><Logo size={36} /><span>Memora</span></button>
         <nav className="side-links">{TABS.map((t) => link(t, path, 'side-link'))}</nav>
-        {settings.name && <div className="side-me"><span className="avatar" aria-hidden="true">{initial}</span><span>{settings.name}</span></div>}
+        <button type="button" className="side-me" title="Your profile" onClick={() => go('/settings?edit=name')}><span className="avatar" aria-hidden="true">{initial || '?'}</span><span>{settings.name || 'Add your name'}</span></button>
       </aside>
       <nav className={`bottom-nav${settings.navStyle === 'sheet' ? ' phone-hidden' : ''}`} aria-label="Main">
         <GlassTabs label="Sections" value={TABS.find((t) => t.path === path)?.id ?? 'today'} onChange={(id) => go(TABS.find((t) => t.id === id)!.path)}

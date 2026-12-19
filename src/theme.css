@@ -435,9 +435,14 @@ h1, h2, .lh-headline { letter-spacing: -.03em; }
 /* Idle shimmer: after a minute without activity */
 [data-idle] .card, [data-idle] .lh-tile { position: relative; overflow: hidden; }
 [data-idle] .card::after, [data-idle] .lh-tile::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.5) 48%, rgba(255,255,255,.15) 54%, transparent 70%); background-size: 260% 100%; animation: idle-shimmer 3.2s ease-in-out infinite; }
+  background: linear-gradient(110deg, transparent 32%, rgba(255,255,255,.34) 47%, rgba(255,255,255,.1) 54%, transparent 68%); background-size: 260% 100%; background-position: 130% 0;
+  animation: idle-shimmer 14s cubic-bezier(.45,0,.25,1) infinite; }
+[data-idle] .lh-tile:nth-child(2n)::after, [data-idle] .card:nth-child(2n)::after { animation-delay: .5s; }
+[data-idle] .lh-tile:nth-child(3n)::after, [data-idle] .card:nth-child(3n)::after { animation-delay: 1s; }
+[data-idle] .no-shimmer::after { display: none; }
 [data-theme='dark'][data-idle] .card::after, [data-theme='dark'][data-idle] .lh-tile::after { background-image: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.08) 48%, rgba(255,255,255,.03) 54%, transparent 70%); }
-@keyframes idle-shimmer { from { background-position: 130% 0; } to { background-position: -130% 0; } }
+/* one slow, soft sweep, then a long rest: calm rather than busy */
+@keyframes idle-shimmer { 0% { background-position: 130% 0; } 32% { background-position: -130% 0; } 100% { background-position: -130% 0; } }
 @media (prefers-reduced-motion: reduce) { [data-idle] .card::after, [data-idle] .lh-tile::after { animation: none; display: none; } .revealing .page, .revealing .side-nav, .revealing .top-bar, .revealing .bottom-nav { animation: none; } }
 .lh-mastery { min-height: 0; }
 
@@ -602,20 +607,20 @@ h1, h2, .lh-headline { letter-spacing: -.03em; }
 /* What happened: over the top of the card, only after Again. Neutral, no color. */
 .why-panel { position: fixed; z-index: 30; top: calc(env(safe-area-inset-top) + 150px); left: 50%; width: min(640px, calc(100vw - 32px)); box-sizing: border-box;
   display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 16px; border-radius: 18px;
-  background: color-mix(in srgb, var(--card) 78%, transparent); -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);
-  border: 1px solid color-mix(in srgb, var(--line) 70%, transparent); box-shadow: 0 18px 40px -20px rgba(16,24,40,.35), inset 0 1px 0 rgba(255,255,255,.55);
+  background: color-mix(in srgb, var(--card) 34%, transparent); -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%);
+  border: 1px solid color-mix(in srgb, #fff 55%, transparent); box-shadow: 0 18px 40px -22px rgba(16,24,40,.35), inset 0 1px 0 rgba(255,255,255,.5);
   animation: why-in .32s cubic-bezier(.2,.8,.2,1) both; }
 .why-panel[style] { transform: none; }
 .why-panel:not([style]) { transform: translateX(-50%); }
 @keyframes why-in { from { opacity: 0; translate: 0 -8px; } }
 .why-title { font-size: 12.5px; color: var(--muted); white-space: nowrap; letter-spacing: .01em; }
 .why-opts { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; min-width: 0; }
-.why-opts button { min-height: 38px; padding: 4px 10px; border-radius: 12px; background: transparent; color: var(--text); font-size: 13.5px; line-height: 1.2;
-  border: 1px solid color-mix(in srgb, var(--line) 90%, transparent); transition: background .18s, border-color .18s; }
+.why-opts button { min-height: 38px; padding: 4px 10px; border-radius: 12px; background: color-mix(in srgb, var(--card) 30%, transparent); color: var(--text); font-size: 13.5px; line-height: 1.2;
+  border: 1px solid color-mix(in srgb, var(--text) 12%, transparent); transition: background .18s, border-color .18s; }
 .why-opts button:hover { background: color-mix(in srgb, var(--text) 5%, transparent); border-color: color-mix(in srgb, var(--text) 25%, transparent); }
 .why-skip { width: 34px; height: 34px; flex: none; display: grid; place-items: center; border-radius: 11px; background: transparent; color: var(--muted); }
 .why-skip:hover { background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); }
-[data-theme='dark'] .why-panel { box-shadow: 0 18px 40px -20px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.05); }
+[data-theme='dark'] .why-panel { border-color: rgba(255,255,255,.1); box-shadow: 0 18px 40px -20px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.05); }
 @media (max-width: 560px) {
   .why-panel { padding: 6px; gap: 4px; border-radius: 16px; }
   .why-title { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
@@ -627,3 +632,22 @@ h1, h2, .lh-headline { letter-spacing: -.03em; }
 .page.study { max-width: 720px; }
 @media (min-width: 1100px) { .page.study { max-width: min(1120px, 72vw); } }
 @media (prefers-reduced-motion: reduce) { .study::before, .why-panel { animation: none; } }
+
+/* iPad and laptop: the greeting and cards line up with the search bar, and move right with it when the menu opens */
+@media (min-width: 700px) {
+  .with-nav-main > .top-bar, .with-nav-main > .page { max-width: 1280px; margin: 0; padding-right: 18px; box-sizing: border-box; }
+  .with-nav-main > .top-bar { padding-left: 18px; }
+  .with-nav-main > .page { padding-left: 80px; transition: padding-left .42s cubic-bezier(.2,.8,.2,1); }
+  [data-menu='open'] .with-nav-main > .page { padding-left: 18px; }
+}
+@media (min-width: 700px) and (prefers-reduced-motion: reduce) { .with-nav-main > .page { transition: none; } }
+
+/* Profile row in Settings; your name in the menu opens it */
+.profile { display: flex; align-items: center; gap: 14px; }
+.profile-avatar { width: 48px !important; height: 48px !important; font-size: 20px; flex: none; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #111; font-weight: 600; }
+.profile-name { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.profile-name input { border: 0; outline: 0; background: transparent; font: inherit; font-size: 19px; font-weight: 500; color: var(--text); padding: 2px 0; border-bottom: 1px solid transparent; transition: border-color .2s; }
+.profile-name input:focus { border-bottom-color: var(--line); }
+.icon-pill { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; }
+button.side-me { width: 100%; text-align: left; color: var(--text); cursor: pointer; transition: background .2s; }
+button.side-me:hover { background: color-mix(in srgb, var(--card) 80%, transparent); }

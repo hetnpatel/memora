@@ -4,7 +4,7 @@
  *               random, occasional thunder (none, one or two rolls per take; some close, some far)
  *  brown-deep:  classic deep brown noise
  *  brown-soft:  brown noise with a little air on top, gently breathing
- *  snow-fire:   cozy cabin: slow, howling wind outside and a crackling fire inside (nothing else)
+ *  snow-fire:   cozy cabin: a slow, soft wind outside and a gently crackling fire inside (calm, for focus)
  * Levels are set by loudness of the bed (not by peaks), so takes with and without thunder match.
  * Generators, so long renders can hand the thread back between chunks.
  */
@@ -65,15 +65,15 @@ export function* renderNature(kind: NatureKind, sr: number, seconds = 30, seed =
         v = kind === 'brown-deep' ? b * 3.4 : (b * 2.6 + pink * 0.35) * (0.85 + 0.15 * drift(t, 4))
       } else {
         // slow howling wind: narrow, resonant bands of noise whose pitch rises and falls over many seconds
-        const swell = drift(t, 7, ch * 0.15), slow = drift(t, 11, 2 + ch * 0.1)
-        const fa = 280 + 380 * swell + 60 * Math.sin(t * 0.9), fb = fa * 1.48 + 40 * slow
+        const swell = drift(t, 12, ch * 0.15), slow = drift(t, 17, 2 + ch * 0.1)
+        const fa = 260 + 240 * swell + 25 * Math.sin(t * 0.45), fb = fa * 1.48 + 30 * slow
         const ka = 2 * Math.sin(Math.PI * fa / sr), kb = 2 * Math.sin(Math.PI * fb / sr)
-        aLow += ka * aBand; aBand += ka * (w - aLow - 0.07 * aBand)
-        bLow += kb * bBand; bBand += kb * (w - bLow - 0.1 * bBand)
+        aLow += ka * aBand; aBand += ka * (w - aLow - 0.16 * aBand)
+        bLow += kb * bBand; bBand += kb * (w - bLow - 0.22 * bBand)
         // gusts: soft air in the mid band (high-passed so it never rumbles like brown noise)
         gLp += gK * (w - gLp); gHp += gH * (gLp - gHp)
-        const level = 0.15 + 0.85 * swell * swell
-        v = (aBand * 0.06 + bBand * 0.03) * level + (gLp - gHp) * 0.35 * (0.3 + 0.7 * swell)
+        const level = 0.45 + 0.4 * swell
+        v = (aBand * 0.06 + bBand * 0.025) * level + (gLp - gHp) * 0.3 * (0.55 + 0.35 * swell)
       }
       d[i] = v
       if ((i & 8191) === 0) yield
@@ -128,12 +128,13 @@ export function* renderNature(kind: NatureKind, sr: number, seconds = 30, seed =
   if (kind.startsWith('snow')) {
     // the fireplace: crackles only, in bursts, mostly tiny with the odd sharp snap (no booms, no roar)
     let ce = 0, c1 = 0, c1x = 0, c2 = 0, snap = 0
-    const ceK = Math.exp(-1 / (sr * 0.0008)), snapK = Math.exp(-1 / (sr * 0.003)), cHp = Math.exp(-TAU * 1300 / sr), cLp = lpk(7500, sr)
+    const ceK = Math.exp(-1 / (sr * 0.0009)), snapK = Math.exp(-1 / (sr * 0.003)), cHp = Math.exp(-TAU * 1100 / sr), cLp = lpk(5200, sr)
     for (let i = 0; i < len; i++) {
       const t = i / sr, w = R() * 2 - 1
-      const burst = drift(t, 0.55, 5) * (0.5 + 0.5 * drift(t, 6, 9)), rate = 4 + 240 * burst * burst * burst
-      if (R() < rate / sr) { const a = R(); ce += 0.15 + a * a * a * a * 1.4 }
-      if (R() < 0.5 / sr) snap += 1.2 + R() * 1.5
+      // unhurried: a few soft crackles a second, gently gathering and settling
+      const burst = drift(t, 2.2, 5) * (0.5 + 0.5 * drift(t, 9, 9)), rate = 1.5 + 26 * burst * burst
+      if (R() < rate / sr) { const a = R(); ce += 0.25 + a * a * a * 0.9 }
+      if (R() < 0.1 / sr) snap += 0.8 + R() * 0.6
       ce *= ceK; snap *= snapK
       const cr = w * (ce + snap)
       c1 = cHp * (c1 + cr - c1x); c1x = cr; c2 += cLp * (c1 - c2)
@@ -141,9 +142,10 @@ export function* renderNature(kind: NatureKind, sr: number, seconds = 30, seed =
       if ((i & 8191) === 0) yield
     }
     // set the fire's level from its own loudness, a little left of center, close by
-    let fs = 0
-    for (let i = 0; i < len; i++) { fs += mono[i] * mono[i]; if ((i & 65535) === 0) yield }
-    place(-0.18, 0.06 / Math.max(Math.sqrt(fs / len), 1e-9))
+    let fs = 0, fp = 0
+    for (let i = 0; i < len; i++) { fs += mono[i] * mono[i]; fp = Math.max(fp, Math.abs(mono[i])); if ((i & 65535) === 0) yield }
+    // quiet on average, and no single crackle allowed to jump out
+    place(-0.18, Math.min(0.028 / Math.max(Math.sqrt(fs / len), 1e-9), 0.15 / Math.max(fp, 1e-9)))
   }
 
   // ---------- soft-limit and short fades for crossfading ----------
