@@ -30,7 +30,7 @@ export default function Classic({ card, intervals, onGrade }: ModeProps) {
 
   return (
     <>
-      <section key={flipped ? 'a' : 'q'} className={`card${flipped ? ' flip-in' : ''}`} style={{ flex: 1, borderRadius: 32, padding: 26, overflow: 'auto', transformOrigin: 'center' }}><CardFrame html={flipped ? card.a : card.q} css={card.css} /></section>
+      <section key={flipped ? 'a' : 'q'} className={`card${flipped ? ' flip-in' : ''}`} style={{ flex: 1, minHeight: 0, borderRadius: 32, padding: 26, transformOrigin: 'center', display: 'flex' }}><CardFrame html={flipped ? card.a : card.q} css={card.css} fit /></section>
       {card.typeAnswer !== undefined && (
         <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <span className="muted" style={{ fontSize: 14 }}>Type your answer</span>

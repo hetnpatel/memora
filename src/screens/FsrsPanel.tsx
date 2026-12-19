@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { kvGet, kvSet } from '../core/db'
 import { configureScheduler, rebuildStates } from '../core/scheduler'
 import { exportProgress, importProgress } from '../core/backup'
+import Stepper from '../ui/Stepper'
 
 type P = { w?: number[]; retention?: number; source?: 'anki' | 'user' }
 const field = { padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--soft)' }
@@ -40,10 +41,7 @@ export default function FsrsPanel() {
       <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <h2 style={{ margin: 0, fontSize: 18, fontWeight: 500 }}>Scheduling (FSRS)</h2>
         <p className="muted" style={{ margin: 0, fontSize: 14 }}>{p.source === 'anki' ? 'Using the FSRS parameters from your Anki deck.' : p.w ? 'Using your custom FSRS parameters.' : 'Using the default FSRS parameters.'}</p>
-        <label className="row" style={{ justifyContent: 'space-between' }}>
-          <span>Desired retention</span>
-          <input type="number" min={0.7} max={0.99} step={0.01} value={ret} onChange={(e) => setRet(Math.min(0.99, Math.max(0.7, Number(e.target.value) || 0.9)))} style={{ ...field, width: 90, textAlign: 'right' }} />
-        </label>
+        <Stepper label="Desired retention" value={ret} min={0.7} max={0.99} step={0.01} set={setRet} format={(n) => n.toFixed(2)} />
         <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <span>FSRS parameters</span>
           <textarea rows={3} value={w} onChange={(e) => setW(e.target.value)} placeholder="0.40, 1.18, 3.17, 15.69, …" style={{ ...field, fontFamily: 'ui-monospace, monospace', fontSize: 13, resize: 'vertical' }} />
@@ -55,8 +53,8 @@ export default function FsrsPanel() {
         <h2 style={{ margin: 0, fontSize: 18, fontWeight: 500 }}>Backup</h2>
         <p className="muted" style={{ margin: 0, fontSize: 14 }}>Saves your review history and settings to a file. Decks and images come back by re-importing them from Anki.</p>
         <div className="row">
-          <button className="btn btn-soft" style={{ flex: 1, background: 'var(--soft)' }} onClick={download}>Export progress</button>
-          <label className="btn btn-soft" style={{ flex: 1, background: 'var(--soft)', cursor: 'pointer' }}>Restore<input type="file" accept="application/json,.json" style={{ position: 'absolute', opacity: 0, width: 1, height: 1 }} onChange={(e) => restore(e.target.files?.[0])} /></label>
+          <button className="btn btn-sm" style={{ flex: 1, background: 'var(--soft)' }} onClick={download}>Export progress</button>
+          <label className="btn btn-sm" style={{ flex: 1, background: 'var(--soft)', cursor: 'pointer' }}>Restore<input type="file" accept="application/json,.json" style={{ position: 'absolute', opacity: 0, width: 1, height: 1 }} onChange={(e) => restore(e.target.files?.[0])} /></label>
         </div>
       </section>
       {msg && <p className="card" style={{ margin: 0, fontSize: 14 }} aria-live="polite">{msg}</p>}

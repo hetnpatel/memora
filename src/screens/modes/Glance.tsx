@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { ModeProps } from '../Review'
 import { IUp } from '../../ui/Icons'
 import { answerOnly } from '../../core/render'
-import CardFrame, { cardSize } from '../../ui/CardFrame'
+import CardFrame from '../../ui/CardFrame'
 import { cue } from '../../core/cues'
 import { topicOf } from '../../core/insights'
 import { topicColor } from '../../ui/topic'
@@ -50,15 +50,15 @@ export default function Glance({ card, onGrade }: ModeProps) {
         style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 12, touchAction: 'pan-y', perspective: 900, transform: fly ? `translateX(${fly * 130}%) rotate(${fly * 14}deg)` : `translateX(${dx}px) rotate(${dx / 40}deg)`, opacity: fly ? 0 : 1, transition: fly ? 'transform .2s ease-in, opacity .2s' : start.current === null ? 'transform .45s cubic-bezier(.2,1.5,.4,1)' : 'none', userSelect: 'none', position: 'relative' }} className="card-enter">
         <div className="stack-peek" aria-hidden="true" />
         {flipped && Math.abs(dx) > 20 && <div aria-hidden="true" className="pill" style={{ position: 'fixed', top: '40%', left: '50%', transform: 'translateX(-50%)', zIndex: 2, fontSize: 20, fontWeight: 500, padding: '14px 24px', opacity: Math.min(1, Math.abs(dx) / 80), background: dx < 0 ? 'var(--miss-b)' : 'var(--primary)', color: dx < 0 ? 'var(--text)' : 'var(--on-primary)' }}>{dx < 0 ? '← Missed' : 'Got it →'}</div>}
-        <div style={{ boxShadow: flipped && dx ? `0 0 ${Math.min(48, Math.abs(dx) / 2)}px ${Math.min(10, Math.abs(dx) / 12)}px ${dx > 0 ? 'var(--accent)' : 'var(--miss-a)'}` : 'none', transition: 'box-shadow .15s, flex .35s ease', background: 'var(--accent)', color: 'var(--on-accent)', borderRadius: 36, padding: 24, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 16, minHeight: 240, flex: flipped ? '0 0 auto' : 1 }}>
+        <div style={{ boxShadow: flipped && dx ? `0 0 ${Math.min(48, Math.abs(dx) / 2)}px ${Math.min(10, Math.abs(dx) / 12)}px ${dx > 0 ? 'var(--accent)' : 'var(--miss-a)'}` : 'none', transition: 'box-shadow .15s, flex .35s ease', background: 'var(--accent)', color: 'var(--on-accent)', borderRadius: 36, padding: 24, overflow: 'auto', display: 'flex', flexDirection: 'column', gap: 16, minHeight: 0, flex: flipped ? '0 0 34%' : 1 }}>
           <div className="row" style={{ justifyContent: 'space-between' }}>
             <span className="pill" style={{ background: 'rgba(255,255,255,.45)', padding: '8px 14px', fontSize: 14 }}><span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', background: topicColor(topicOf(card.tags)) }} />{topicOf(card.tags)}</span>
             <span className="pill" style={{ background: '#fff', color: '#111', width: 48, height: 48, justifyContent: 'center', padding: 0 }} aria-hidden="true"><IUp /></span>
           </div>
-          <div style={{ marginTop: 'auto' }}><CardFrame html={card.q} css={card.css} fontSize={flipped ? cardSize() : Math.round(cardSize() * 1.3)} onAccent /></div>
+          <div style={{ flex: 1, minHeight: 0, display: 'flex' }}><CardFrame html={card.q} css={card.css} onAccent fit /></div>
         </div>
         {flipped && (
-          <div className="card flip-in" style={{ borderRadius: 36, padding: 24, flex: 1, overflow: 'auto', transformOrigin: 'top center' }}><CardFrame html={answerOnly(card.q, card.a)} css={card.css} /></div>
+          <div className="card flip-in" style={{ borderRadius: 36, padding: 24, flex: 1, minHeight: 0, display: 'flex', transformOrigin: 'top center' }}><CardFrame html={answerOnly(card.q, card.a)} css={card.css} fit /></div>
         )}
       </section>
       <p className="muted" style={{ margin: 0, textAlign: 'center', fontSize: 14 }}>{flipped ? 'Swipe or tap to grade · long-press Got it for Easy' : 'Tap the card to flip'}</p>

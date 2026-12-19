@@ -54,7 +54,7 @@ export default function Audio({ card, onGrade, timer }: ModeProps) {
       <div className="row" style={{ alignItems: 'stretch' }}>
         <section className="card" style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 10, minHeight: 230 }}>
           <span className="muted" style={{ fontSize: 12, letterSpacing: '.06em' }}>{flipped ? 'ANSWER' : 'NOW READING'}</span>
-          <CardFrame html={flipped ? answerOnly(card.a) : card.q} css={card.css} />
+          <div style={{ flex: 1, minHeight: 120, display: 'flex' }}><CardFrame html={flipped ? answerOnly(card.a) : card.q} css={card.css} fit /></div>
           <span className="muted" style={{ marginTop: 'auto', fontSize: 13 }}>{card.tags.slice(0, 2).join(' · ')}</span>
         </section>
         <div style={{ width: 92, background: 'var(--soft)', borderRadius: 46, padding: 8, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>

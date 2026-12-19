@@ -79,7 +79,7 @@ export default function Exam() {
         <span className="pill btn-primary">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>
         <span className="pill btn-soft">{i + 1} / {keys.length}</span>
       </header>
-      <section key={c.key} className="card card-enter" style={{ flex: 1, borderRadius: 32, padding: 26, overflow: 'auto' }}><CardFrame html={c.q} css={c.css} /></section>
+      <section key={c.key} className="card card-enter" style={{ flex: 1, minHeight: 0, borderRadius: 32, padding: 26, display: 'flex' }}><CardFrame html={c.q} css={c.css} fit /></section>
       <p className="muted" style={{ margin: 0, textAlign: 'center', fontSize: 14 }}>Answer in your head, then mark it honestly</p>
       <div className="grid2">
         <button className="btn hatchg" style={{ minHeight: 68, color: 'var(--text)' }} onClick={() => mark(false)}>Didn't know</button>

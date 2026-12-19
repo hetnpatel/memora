@@ -29,7 +29,7 @@ export default function ReminderPanel() {
       <h2 style={{ margin: 0, fontSize: 18, fontWeight: 500 }}>Daily reminder</h2>
       <label className="row" style={{ justifyContent: 'space-between' }}>
         <span>Remind me to study</span>
-        <input type="checkbox" checked={r.on} onChange={(e) => save({ ...r, on: e.target.checked })} style={{ width: 24, height: 24, accentColor: 'var(--accent)' }} />
+        <input type="checkbox" checked={r.on} onChange={(e) => save({ ...r, on: e.target.checked })} />
       </label>
       <label className="row" style={{ justifyContent: 'space-between' }}>
         <span>After</span>

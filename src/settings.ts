@@ -2,8 +2,8 @@ import { useEffect, useState } from 'react'
 
 export type Mode = 'glance' | 'classic' | 'audio'
 export type Palette = 'citrus' | 'sage' | 'ocean' | 'midnight' | 'sakura' | 'clay'
-export type Settings = { theme: 'light' | 'dark'; palette: Palette; ambient: 'off' | 'brown' | 'rain'; reverse: boolean; bury: boolean; reviewLimit: number; deck: string; sounds: boolean; voice: string; voiceRate: number; focusMin: number; breakMin: number; newPerDay: number; mode: Mode; examDate: string }
-const DEFAULTS: Settings = { theme: 'light', palette: 'citrus', ambient: 'off', reverse: false, bury: true, reviewLimit: 0, deck: '', sounds: true, voice: '', voiceRate: 1, focusMin: 25, breakMin: 5, newPerDay: 20, mode: 'glance', examDate: '' }
+export type Settings = { theme: 'light' | 'dark'; palette: Palette; ambient: 'off' | 'brown' | 'rain' | 'lofi'; reverse: boolean; bury: boolean; reviewLimit: number; deck: string; sounds: boolean; voice: string; voiceRate: number; focusMin: number; breakMin: number; newPerDay: number; mode: Mode; examDate: string }
+export const DEFAULTS: Settings = { theme: 'light', palette: 'citrus', ambient: 'off', reverse: false, bury: true, reviewLimit: 0, deck: '', sounds: true, voice: '', voiceRate: 1, focusMin: 25, breakMin: 5, newPerDay: 20, mode: 'glance', examDate: '' }
 
 export function loadSettings(): Settings {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('settings') ?? '{}') } } catch { return DEFAULTS }

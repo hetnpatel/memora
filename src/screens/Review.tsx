@@ -67,10 +67,12 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
     return () => { live = false }
   }, [queue])
 
+  const [lastGrade, setLastGrade] = useState<Rating>()
   const onGrade = useCallback(async (r: Rating) => {
     const c = queue?.[0]
     if (!c || !card || busy.current || card.key !== c.key) return
     busy.current = true
+    setLastGrade(r)
     try {
       const ms = Math.min(Date.now() - shownAt.current, 120_000)
       const { due, id } = await grade(c.key, r, ms)
@@ -131,10 +133,10 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
         <span className="pill glass" style={{ whiteSpace: 'nowrap' }}>{q.get('label') ? `${q.get('label')} · ` : ''}{queue?.length ?? '–'} left</span>
         <button className="pill glass" aria-label="Undo last grade" onClick={onUndo}><IUndo /></button>
       </header>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0,1fr))', gap: 6 }} aria-hidden="true">
+      <div className="grade-bar" data-grade={lastGrade ?? ''} style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0,1fr))', gap: 6 }} aria-hidden="true">
         {Array.from({ length: 6 }, (_, i) => {
           const at = Math.min(5, Math.floor(progress * 6))
-          return <span key={i} className={i === at ? 'hatch' : ''} style={{ height: 8, borderRadius: 4, background: i < at ? 'var(--primary)' : i > at ? 'var(--line)' : undefined }} />
+          return <span key={i} className={i === at ? 'hatch' : ''} style={{ height: 8, borderRadius: 4, background: i < at ? 'var(--bar, var(--primary))' : i > at ? 'var(--line)' : undefined }} />
         })}
       </div>
       {queue && queue.length === 0 ? (

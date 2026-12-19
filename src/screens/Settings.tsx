@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react'
 import { listDecks } from '../core/study'
-import { go, type Mode, type Palette, type Settings } from '../settings'
+import { DEFAULTS, go, type Mode, type Palette, type Settings } from '../settings'
+import Stepper from '../ui/Stepper'
 
 /** Width that fits the chosen option, so the arrow sits right after the text. */
 const fit = (label: string) => `calc(${label.length * 0.6}em + 50px)`
 
-const PALETTES: [Palette, string, string][] = [['citrus', 'Citrus', '#FF9F1C'], ['sage', 'Sage', '#A8D5A2'], ['ocean', 'Ocean', '#6EC3DE'], ['midnight', 'Midnight', '#8D9BFF'], ['sakura', 'Sakura', '#F4A3B8'], ['clay', 'Clay', '#DB8A62']]
+const PALETTES: [Palette, string, string, string][] = [['citrus', 'Citrus', '#FF9F1C', '#22304F'], ['sage', 'Sage', '#A8D5A2', '#9C4F3A'], ['ocean', 'Ocean', '#6EC3DE', '#A9472A'], ['midnight', 'Midnight', '#8D9BFF', '#6B4E16'], ['sakura', 'Sakura', '#F4A3B8', '#5B3A2E'], ['clay', 'Clay', '#DB8A62', '#1F5257']]
 const toggle = (label: string, on: boolean, set: (v: boolean) => void, hint?: string) => (
   <label className="row" style={{ justifyContent: 'space-between', gap: 12 }}>
     <span>{label}{hint && <span className="muted" style={{ display: 'block', fontSize: 13 }}>{hint}</span>}</span>
-    <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} style={{ width: 24, height: 24, flex: 'none', accentColor: 'var(--accent)' }} />
+    <input type="checkbox" checked={on} onChange={(e) => set(e.target.checked)} />
   </label>
 )
 import { IX } from '../ui/Icons'
@@ -19,13 +20,7 @@ import ReminderPanel from './ReminderPanel'
 import VoicePanel from './VoicePanel'
 import BuddiesPanel from './BuddiesPanel'
 
-const num = (label: string, value: number, min: number, max: number, set: (n: number) => void) => (
-  <label className="row" style={{ justifyContent: 'space-between' }}>
-    <span>{label}</span>
-    <input type="number" min={min} max={max} value={value} onChange={(e) => set(Math.min(max, Math.max(min, Number(e.target.value) || min)))}
-      style={{ width: 90, padding: '10px 12px', borderRadius: 14, border: '1px solid var(--line)', background: 'var(--soft)', textAlign: 'right' }} />
-  </label>
-)
+const num = (label: string, value: number, min: number, max: number, set: (n: number) => void) => <Stepper label={label} value={value} min={min} max={max} set={set} />
 
 export default function SettingsScreen({ settings: s, update }: { settings: Settings; update: (p: Partial<Settings>) => void }) {
   const [decks, setDecks] = useState<{ deck: string; cards: number }[]>([])
@@ -40,15 +35,15 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
         <button className="btn btn-soft" style={{ background: 'var(--soft)' }} onClick={() => go('/import')}>Import a deck</button>
         <label className="row" style={{ justifyContent: 'space-between' }}>
           <span>Dark mode</span>
-          <input type="checkbox" checked={s.theme === 'dark'} onChange={(e) => update({ theme: e.target.checked ? 'dark' : 'light' })} style={{ width: 24, height: 24, accentColor: 'var(--accent)' }} />
+          <input type="checkbox" checked={s.theme === 'dark'} onChange={(e) => update({ theme: e.target.checked ? 'dark' : 'light' })} />
         </label>
         <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <legend style={{ padding: 0, marginBottom: 8 }}>Color palette</legend>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 8 }}>
-            {PALETTES.map(([id, label, hex]) => (
+            {PALETTES.map(([id, label, hex, comp]) => (
               <label key={id} className="pill" style={{ flex: 1, justifyContent: 'center', cursor: 'pointer', background: s.palette === id ? 'var(--primary)' : 'var(--soft)', color: s.palette === id ? 'var(--on-primary)' : 'var(--text)' }}>
                 <input type="radio" name="palette" value={id} checked={s.palette === id} onChange={() => update({ palette: id })} style={{ position: 'absolute', opacity: 0, width: 1, height: 1 }} />
-                <span aria-hidden="true" style={{ width: 16, height: 16, borderRadius: '50%', background: hex }} />{label}
+                <span aria-hidden="true" className="swatch" style={{ background: `linear-gradient(135deg, ${hex} 50%, ${comp} 50%)` }} />{label}
               </label>
             ))}
           </div>
@@ -75,8 +70,8 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
         </label>
         <label className="row" style={{ justifyContent: 'space-between' }}>
           <span>Focus sound</span>
-          <select value={s.ambient} onChange={(e) => update({ ambient: e.target.value as Settings['ambient'] })} className="select" style={{ width: fit({ off: 'Off', brown: 'Brown noise', rain: 'Rain' }[s.ambient]) }}>
-            <option value="off">Off</option><option value="brown">Brown noise</option><option value="rain">Rain</option>
+          <select value={s.ambient} onChange={(e) => update({ ambient: e.target.value as Settings['ambient'] })} className="select" style={{ width: fit({ off: 'Off', brown: 'Brown noise', rain: 'Rain', lofi: 'Lo-fi rain' }[s.ambient]) }}>
+            <option value="off">Off</option><option value="brown">Brown noise</option><option value="rain">Rain</option><option value="lofi">Lo-fi rain</option>
           </select>
         </label>
         <label className="row" style={{ justifyContent: 'space-between' }}>
@@ -87,8 +82,23 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
       <VoicePanel settings={s} update={update} />
       <ReminderPanel />
       <FsrsPanel />
+      <ResetButton onReset={() => update({ ...DEFAULTS })} />
       <SyncPanel />
       <BuddiesPanel />
     </main>
+  )
+}
+
+/** Two-step reset so a stray tap can't wipe your preferences. Your cards and progress are untouched. */
+function ResetButton({ onReset }: { onReset: () => void }) {
+  const [sure, setSure] = useState(false)
+  useEffect(() => { if (!sure) return; const t = setTimeout(() => setSure(false), 4000); return () => clearTimeout(t) }, [sure])
+  return (
+    <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <button className="btn btn-sm" style={{ background: sure ? 'var(--accent)' : 'var(--soft)', color: sure ? '#111' : 'var(--text)' }} onClick={() => { if (sure) { onReset(); setSure(false) } else setSure(true) }}>
+        {sure ? 'Tap again to reset settings' : 'Reset settings to default'}
+      </button>
+      <p className="muted" style={{ margin: 0, fontSize: 13, textAlign: 'center' }}>Only preferences reset. Your decks and progress stay.</p>
+    </section>
   )
 }

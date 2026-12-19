@@ -57,24 +57,56 @@ export default function SplitPill({ settings, onStart }: { settings: Settings; o
     ],
   }
 
+  // Liquid-glass highlight that follows the pointer (mouse hover or a finger sliding across) between buttons.
+  const pill = useRef<HTMLDivElement>(null), glider = useRef<HTMLSpanElement>(null), downEl = useRef<HTMLElement | null>(null)
+  const hot = useRef<HTMLElement | null>(null)
+  const itemAt = (x: number, y: number) => (document.elementFromPoint(x, y) as HTMLElement | null)?.closest<HTMLElement>('[data-glide]') ?? null
+  const moveTo = (el: HTMLElement | null) => {
+    const p = pill.current, g = glider.current
+    if (!p || !g || !el || !p.contains(el)) return
+    const a = p.getBoundingClientRect(), b = el.getBoundingClientRect()
+    const first = g.style.opacity !== '1'
+    if (first) g.style.transition = 'none'
+    g.style.transform = `translate(${b.left - a.left}px, ${b.top - a.top}px)`
+    g.style.width = `${b.width}px`; g.style.height = `${b.height}px`; g.style.opacity = '1'
+    if (first) { void g.offsetWidth; g.style.transition = '' }
+    if (hot.current !== el) {
+      hot.current?.classList.remove('hot'); el.classList.add('hot'); hot.current = el
+      if (!first) { g.classList.remove('wobble'); void g.offsetWidth; g.classList.add('wobble') }
+    }
+    p.classList.add('gliding')
+  }
+  const hide = () => { if (glider.current) glider.current.style.opacity = '0'; hot.current?.classList.remove('hot'); hot.current = null; pill.current?.classList.remove('gliding') }
+  const glide = (e: React.PointerEvent) => { if (e.pointerType !== 'mouse' && e.buttons === 0 && e.type === 'pointermove') return; moveTo(itemAt(e.clientX, e.clientY)) }
+  // A finger dragged from one button and lifted on another picks the one under it.
+  const release = (e: React.PointerEvent) => {
+    const el = itemAt(e.clientX, e.clientY)
+    if (e.pointerType !== 'mouse') setTimeout(hide, 250)
+    if (el && downEl.current && el !== downEl.current) el.click()
+    downEl.current = null
+  }
+  useEffect(() => { hide() }, [view])
+
   return (
     <>
       {open && <div className="more-scrim" style={{ zIndex: 20 }} onClick={() => setView('closed')} aria-hidden="true" />}
-      <div className={`split-pill${open ? ' open' : ''}`} role={open ? 'toolbar' : undefined} aria-label={open ? 'More actions' : undefined}>
+      <div ref={pill} className={`split-pill${open ? ' open' : ''}`} role={open ? 'toolbar' : undefined} aria-label={open ? 'More actions' : undefined}
+        onPointerMove={glide} onPointerDown={(e) => { downEl.current = itemAt(e.clientX, e.clientY); glide(e) }} onPointerUp={release} onPointerLeave={(e) => e.pointerType === 'mouse' && hide()} onFocus={(e) => moveTo(e.target as HTMLElement)} onBlur={hide}>
+        <span ref={glider} className="split-glider" aria-hidden="true" />
         {!open ? (
-          <button className="split-main" onClick={onStart}>Start {settings.focusMin}-min focus block</button>
+          <button data-glide className="split-main" onClick={onStart}>Start {settings.focusMin}-min focus block</button>
         ) : (
           <div className="split-items" key={view}>
-            {view !== 'menu' && <button className="split-item" aria-label="Back" onClick={() => setView('menu')} style={{ animationDelay: '0ms' }}><IBack /><span>Back</span></button>}
+            {view !== 'menu' && <button data-glide className="split-item" aria-label="Back" onClick={() => setView('menu')} style={{ animationDelay: '0ms' }}><IBack /><span>Back</span></button>}
             {items[view].map((it, i) => (
-              <button key={it.aria ?? it.label} className="split-item" aria-label={it.aria ?? it.label} onClick={it.act} style={{ animationDelay: `${30 + i * 35}ms` }}>
+              <button data-glide key={it.aria ?? it.label} className="split-item" aria-label={it.aria ?? it.label} onClick={it.act} style={{ animationDelay: `${30 + i * 35}ms` }}>
                 {it.big ? <strong>{it.big}</strong> : <it.Icon />}<span>{it.label}</span>
               </button>
             ))}
           </div>
         )}
         <span className="split-divider" aria-hidden="true" />
-        <button ref={toggle} className="split-toggle" aria-label={open ? 'Close' : 'More'} aria-expanded={open} onClick={() => setView(open ? 'closed' : 'menu')}>
+        <button data-glide ref={toggle} className="split-toggle" aria-label={open ? 'Close' : 'More'} aria-expanded={open} onClick={() => setView(open ? 'closed' : 'menu')}>
           <span className="split-icon"><span className="ico-dots"><IMore /></span><span className="ico-x"><IClose /></span></span>
         </button>
       </div>
