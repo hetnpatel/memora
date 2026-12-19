@@ -27,6 +27,7 @@ export default function StartBar({ settings, onStart }: { settings: Settings; on
   const more = useRef<HTMLButtonElement>(null)
   const sheet = useRef<HTMLDivElement>(null)
 
+  useEffect(() => { const on = () => setAdding(true); addEventListener('memora:add-card', on); return () => removeEventListener('memora:add-card', on) }, [])
   useEffect(() => {
     if (!open && !adding) return
     if (open) sheet.current?.querySelector<HTMLElement>('button')?.focus()

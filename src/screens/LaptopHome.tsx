@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { forecast, leeches, mastery, missReasons, topicKeys, type Mastery } from '../core/insights'
 import { startDrill } from '../drill'
-import type { Settings } from '../settings'
+import { go, type Settings } from '../settings'
 import StartBar from '../ui/StartBar'
 import { Num } from '../ui/motion'
 
-type Props = { settings: Settings; due: number; newLeft: number; minutes: number; blocks: number; streak: number; goalDone: number; daysToExam?: number; week: { label: string; on: boolean; today: boolean }[]; onStart: () => void }
+type Props = { hello: string; empty: boolean; settings: Settings; due: number; newLeft: number; minutes: number; blocks: number; streak: number; goalDone: number; daysToExam?: number; week: { label: string; on: boolean; today: boolean }[]; onStart: () => void }
 type Extra = { days: { label: string; count: number; today: boolean }[]; why: Awaited<ReturnType<typeof missReasons>>; leech: string[]; topics: Mastery[] }
 
 const WHY = { unknown: ['Mostly new gaps', 'Cover these topics once in a first-pass resource, then let reviews hold them.'], mixed: ['Mostly look-alikes', 'Study confusable pairs side by side, then mix them in a custom session.'], careless: ['Mostly slips', 'Slow down: read the whole question before you flip the card.'] } as const
@@ -26,14 +26,22 @@ export default function LaptopHome(p: Props) {
   const date = new Date().toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' })
 
   return (
+    <>
+    <h1 className="lh-greeting">{p.hello}</h1>
     <div className="lh-grid">
       <section className="lh-tile lh-wide lh-hero">
         <p className="lh-label">{date}{p.daysToExam !== undefined && p.daysToExam >= 0 ? ` · Exam in ${p.daysToExam} days` : ''}</p>
         <div>
-          <h1 className="lh-headline">{!work ? 'You’re all caught up' : <>{p.due > 0 && <><Num value={p.due} /> {p.due === 1 ? 'review' : 'reviews'}</>}{p.due > 0 && p.newLeft > 0 && ' and '}{p.newLeft > 0 && <><Num value={p.newLeft} /> new {p.newLeft === 1 ? 'card' : 'cards'}</>}</>}</h1>
-          <p style={{ margin: '10px 0 0', color: '#A3A7B1', fontSize: 16 }}>{work ? `About ${p.minutes} minutes · ${p.blocks} focus ${p.blocks === 1 ? 'block' : 'blocks'}` : 'Nothing due. A quick session keeps the streak warm.'}</p>
+          <h2 className="lh-headline">{p.empty ? 'Add your first cards' : !work ? 'You’re all caught up' : <>{p.due > 0 && <><Num value={p.due} /> {p.due === 1 ? 'review' : 'reviews'}</>}{p.due > 0 && p.newLeft > 0 && ' and '}{p.newLeft > 0 && <><Num value={p.newLeft} /> new {p.newLeft === 1 ? 'card' : 'cards'}</>}</>}</h2>
+          <p style={{ margin: '10px 0 0', color: '#A3A7B1', fontSize: 16 }}>{p.empty ? 'Import an Anki deck with its history, or write your own cards.' : work ? `About ${p.minutes} minutes · ${p.blocks} focus ${p.blocks === 1 ? 'block' : 'blocks'}` : 'Nothing due. A quick session keeps the streak warm.'}</p>
         </div>
-        <StartBar settings={p.settings} onStart={p.onStart} />
+        {p.empty ? (
+          <div className="start-bar">
+            <button className="btn btn-primary start-main" onClick={() => go('/import')}>Import a deck</button>
+            <button className="btn start-alt" onClick={() => dispatchEvent(new Event('memora:add-card'))}>Write a card</button>
+          </div>
+        ) : null}
+        <div style={{ display: p.empty ? 'none' : 'block' }}><StartBar settings={p.settings} onStart={p.onStart} /></div>
       </section>
 
       <section className="lh-tile lh-streak">
@@ -108,5 +116,6 @@ export default function LaptopHome(p: Props) {
         ) : <><span className="lh-big-num" style={{ color: '#30A46C' }}>0</span><p className="muted" style={{ margin: 0, fontSize: 14 }}>No cards keep slipping. Nice.</p></>}
       </section>
     </div>
+    </>
   )
 }

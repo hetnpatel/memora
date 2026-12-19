@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import Logo from './Logo'
 
 export const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -17,10 +18,18 @@ export function CountUp({ from, to, ms = 900 }: { from: number; to: number; ms?:
 
 /** The folded spiral opens, then fades into the app. Once per visit. */
 export function Splash() {
-  const [show, setShow] = useState(() => { try { return !sessionStorage.getItem('splash') && !reduced() } catch { return false } })
-  useEffect(() => { if (!show) return; try { sessionStorage.setItem('splash', '1') } catch { /* ignore */ } const t = setTimeout(() => setShow(false), 1150); return () => clearTimeout(t) }, [show])
-  if (!show) return null
-  return <div className="splash" aria-hidden="true"><img src="icon.svg" alt="" width={120} height={120} className="unfurl" style={{ borderRadius: 28 }} /></div>
+  const [stage, setStage] = useState<'in' | 'out' | 'done'>(() => { try { return !sessionStorage.getItem('splash') && !reduced() ? 'in' : 'done' } catch { return 'done' } })
+  useEffect(() => {
+    if (stage === 'done') return
+    try { sessionStorage.setItem('splash', '1') } catch { /* ignore */ }
+    const root = document.documentElement
+    const a = setTimeout(() => { setStage('out'); root.classList.add('revealing') }, 1150)
+    const b = setTimeout(() => setStage('done'), 1650)
+    const c = setTimeout(() => root.classList.remove('revealing'), 2000)
+    return () => { clearTimeout(a); clearTimeout(b); clearTimeout(c) }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  if (stage === 'done') return null
+  return <div className={`splash${stage === 'out' ? ' leaving' : ''}`} aria-hidden="true"><div className="splash-mark"><Logo size={104} animate /><span className="splash-word">Memora</span></div></div>
 }
 
 /** Focus timer as a ring with a glowing tip; pulses in the last minute. */

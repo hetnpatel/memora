@@ -1,40 +1,43 @@
 import { useEffect, useRef, useState } from 'react'
+import { ChartNoAxesColumn, House, Search, Settings2 } from 'lucide-react'
 import { go, type Settings } from '../settings'
-import GlassTabs, { type GlassTab } from './GlassTabs'
-import { IGear, IOrbit } from './Icons'
+import Logo from './Logo'
 import { keysBlocked } from './keys'
 
-const S = { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.9, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, 'aria-hidden': true }
-const IHome = () => <svg {...S}><path d="M4 11l8-7 8 7v9a1 1 0 01-1 1h-4v-6H9v6H5a1 1 0 01-1-1z" /></svg>
-const ISearch = () => <svg {...S}><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></svg>
-
-export const TABS: (GlassTab & { path: string })[] = [
-  { id: 'today', path: '/', label: 'Today', Icon: IHome, tint: 'var(--accent)' },
-  { id: 'insights', path: '/insights', label: 'Insights', Icon: IOrbit, tint: 'var(--accent)' },
-  { id: 'browse', path: '/browse', label: 'Browse', Icon: ISearch, tint: 'var(--accent)' },
-  { id: 'settings', path: '/settings', label: 'Settings', Icon: IGear, tint: 'var(--accent)' },
+export const TABS = [
+  { id: 'today', path: '/', label: 'Today', Icon: House },
+  { id: 'insights', path: '/insights', label: 'Insights', Icon: ChartNoAxesColumn },
+  { id: 'browse', path: '/browse', label: 'Browse', Icon: Search },
+  { id: 'settings', path: '/settings', label: 'Settings', Icon: Settings2 },
 ]
 export const NAV_PATHS = TABS.map((t) => t.path)
 
-/** Phone: glass tabs along the bottom (unless set to "Start + More"). iPad and laptop: a sidebar whose glider moves up and down. */
+const link = (t: (typeof TABS)[number], cur: string, cls: string) => (
+  <a key={t.id} href={`#${t.path}`} className={cls} aria-current={t.path === cur ? 'page' : undefined} onClick={(e) => { e.preventDefault(); go(t.path) }}>
+    <span className="nav-ico"><t.Icon size={20} strokeWidth={1.9} aria-hidden="true" /></span><span className="nav-txt">{t.label}</span>
+  </a>
+)
+
+/**
+ * Laptop: a solid sidebar with the logo. iPad: a top bar with the logo, section links and search.
+ * Phone: a bottom tab bar (hidden when phone navigation is set to "Start + More").
+ */
 export default function AppNav({ path, settings }: { path: string; settings: Settings }) {
-  const cur = TABS.find((t) => t.path === path)?.id ?? 'today'
-  const pick = (id: string) => go(TABS.find((t) => t.id === id)!.path)
+  const initial = (settings.name || '').trim().charAt(0).toUpperCase()
   return (
     <>
-      <aside className="app-side" aria-label="Main">
-        <span className="app-side-brand"><span className="app-nav-mark" aria-hidden="true" /><span className="app-side-name">Memora</span></span>
-        <GlassTabs vertical label="Sections" tabs={TABS} value={cur} onChange={pick} />
+      <aside className="side-nav" aria-label="Main">
+        <a href="#/" className="brand" onClick={(e) => { e.preventDefault(); go('/') }}><Logo size={34} /><span>Memora</span></a>
+        <nav className="side-links">{TABS.map((t) => link(t, path, 'side-link'))}</nav>
+        {settings.name && <div className="side-me"><span className="avatar" aria-hidden="true">{initial}</span><span>{settings.name}</span></div>}
       </aside>
-      <nav className={`app-nav${settings.navStyle === 'sheet' ? ' phone-hidden' : ''}`} aria-label="Main">
-        <GlassTabs label="Sections" tabs={TABS} value={cur} onChange={pick} />
-      </nav>
+      <nav className={`bottom-nav${settings.navStyle === 'sheet' ? ' phone-hidden' : ''}`} aria-label="Main">{TABS.map((t) => link(t, path, 'bottom-link'))}</nav>
     </>
   )
 }
 
-/** iPad and laptop top bar: search every card from anywhere. Press / to jump here. */
-export function TopSearch({ path }: { path: string }) {
+/** iPad and laptop top bar: logo and links (iPad only), plus search for every card. Press / to jump to search. */
+export function TopBar({ path }: { path: string }) {
   const [q, setQ] = useState(() => (path === '/browse' ? new URLSearchParams(location.hash.split('?')[1] ?? '').get('q') ?? '' : ''))
   const box = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -43,11 +46,15 @@ export function TopSearch({ path }: { path: string }) {
     return () => removeEventListener('keydown', k)
   }, [])
   return (
-    <form className="top-search" role="search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) go(`/browse?q=${encodeURIComponent(q.trim())}`) }}>
-      <ISearch />
-      <label className="sr-only" htmlFor="top-search">Search cards</label>
-      <input id="top-search" ref={box} type="search" placeholder="Search your cards" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" />
-      <kbd aria-hidden="true">/</kbd>
-    </form>
+    <header className="top-bar">
+      <a href="#/" className="brand tb-only" onClick={(e) => { e.preventDefault(); go('/') }}><Logo size={30} /><span>Memora</span></a>
+      <nav className="top-links tb-only" aria-label="Main">{TABS.map((t) => link(t, path, 'top-link'))}</nav>
+      <form className="top-search" role="search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) go(`/browse?q=${encodeURIComponent(q.trim())}`) }}>
+        <Search size={18} strokeWidth={2} aria-hidden="true" />
+        <label className="sr-only" htmlFor="top-search">Search cards</label>
+        <input id="top-search" ref={box} type="search" placeholder="Search your cards" value={q} onChange={(e) => setQ(e.target.value)} autoComplete="off" />
+        <kbd aria-hidden="true">/</kbd>
+      </form>
+    </header>
   )
 }

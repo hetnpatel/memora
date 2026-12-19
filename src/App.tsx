@@ -1,7 +1,8 @@
 import { lazy, Suspense } from 'react'
 import { useEffect } from 'react'
 import { useRoute, useSettings } from './settings'
-import AppNav, { NAV_PATHS, TopSearch } from './ui/AppNav'
+import AppNav, { NAV_PATHS, TopBar } from './ui/AppNav'
+import Onboarding from './screens/Onboarding'
 import { autoSync } from './core/sync'
 import { Splash } from './ui/motion'
 
@@ -26,8 +27,19 @@ export default function App() {
     return () => { removeEventListener('online', on); removeEventListener('memora:session-end', on) }
   }, [])
   useEffect(() => { document.documentElement.dataset.nav = settings.navStyle }, [settings.navStyle])
+  // Idle for a minute: cards start to shimmer until the next touch, key or scroll.
+  useEffect(() => {
+    let t = 0
+    const root = document.documentElement
+    const wake = () => { if (root.dataset.idle) delete root.dataset.idle; clearTimeout(t); t = window.setTimeout(() => { root.dataset.idle = '1' }, 60_000) }
+    const evs = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll'] as const
+    evs.forEach((e) => addEventListener(e, wake, { passive: true }))
+    wake()
+    return () => { clearTimeout(t); evs.forEach((e) => removeEventListener(e, wake)) }
+  }, [])
+  if (!settings.onboarded) return <><Splash /><Onboarding onDone={(name) => update({ name, onboarded: true })} /></>
   const screen = pick()
-  return NAV_PATHS.includes(path) ? <div className="with-nav"><AppNav path={path} settings={settings} /><div className="with-nav-main"><TopSearch key={path} path={path} />{screen}</div></div> : screen
+  return <><Splash />{NAV_PATHS.includes(path) ? <div className="with-nav"><AppNav path={path} settings={settings} /><div className="with-nav-main"><TopBar key={path} path={path} />{screen}</div></div> : screen}</>
   function pick() {
   if (path === '/review') return <Review settings={settings} q={q} update={update} />
   if (path === '/import') return <Suspense fallback={<p className="page muted">Loading…</p>}><Import /></Suspense>
@@ -36,6 +48,6 @@ export default function App() {
   if (path === '/exam') return <Suspense fallback={<p className="page muted">Loading…</p>}><Exam /></Suspense>
   if (path === '/browse') return <Suspense fallback={<p className="page muted">Loading…</p>}><Browse /></Suspense>
   if (path === '/settings') return <SettingsScreen settings={settings} update={update} />
-  return <><Splash /><Today settings={settings} update={update} /></>
+  return <Today settings={settings} update={update} />
   }
 }

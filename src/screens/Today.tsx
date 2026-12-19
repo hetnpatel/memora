@@ -5,7 +5,7 @@ import { avgSeconds, cramKeys, pace, plan } from '../core/insights'
 import { db } from '../core/db'
 import { startDrill } from '../drill'
 import { go, type Settings } from '../settings'
-import { IFlame, IPlus, IUp } from '../ui/Icons'
+import { IFlame, IUp } from '../ui/Icons'
 import StartBar from '../ui/StartBar'
 import LaptopHome from './LaptopHome'
 import Milestone from '../ui/Milestone'
@@ -48,14 +48,14 @@ export default function Today({ settings }: { settings: Settings; update?: (p: P
   const days = settings.examDate ? Math.ceil((new Date(settings.examDate).getTime() - Date.now()) / 86_400_000) : undefined
   const start = (min: number) => go(`/review?mode=${settings.mode}&min=${min}`)
   const hour = new Date().getHours()
-  const hello = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+  const hello = greeting(settings.name, hour)
   const st = s?.streak ?? 0
   const studied = (ago: number) => (s?.doneToday ? ago < st : ago >= 1 && ago <= st)
   const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return { label: d.toLocaleDateString(undefined, { weekday: 'narrow' }), on: studied(6 - i), today: i === 6 } })
 
-  if (wide && s && s.total > 0) return (
+  if (wide && s) return (
     <main className="page lhome">
-      <LaptopHome settings={settings} due={s.due} newLeft={s.newLeft} minutes={s.minutes} blocks={s.blocks} streak={st} goalDone={goalDone} daysToExam={days} week={week.map((w) => ({ label: w.label, on: w.on, today: w.today }))} onStart={() => start(settings.focusMin)} />
+      <LaptopHome hello={hello} empty={s.total === 0} settings={settings} due={s.due} newLeft={s.newLeft} minutes={s.minutes} blocks={s.blocks} streak={st} goalDone={goalDone} daysToExam={days} week={week.map((w) => ({ label: w.label, on: w.on, today: w.today }))} onStart={() => start(settings.focusMin)} />
       {milestone && <Milestone days={milestone} onClose={() => { kvSet(`milestone:${milestone}`, true); setMilestone(undefined) }} />}
     </main>
   )
@@ -66,13 +66,8 @@ export default function Today({ settings }: { settings: Settings; update?: (p: P
         <h1 style={{ margin: '4px 0 0', fontSize: 34, fontWeight: 400, letterSpacing: '-.025em', whiteSpace: 'nowrap' }}>{hello}</h1>
       </header>
 
-      {s && s.total === 0 ? (
-        <section className="card home-hero" style={{ justifyContent: 'center', gap: 14 }}>
-          <h2 style={{ margin: 0, fontSize: 26, fontWeight: 400 }}>Bring in your first deck</h2>
-          <p className="muted" style={{ margin: 0 }}>Import an Anki .apkg or .colpkg file (AnKing works). Your review history comes along if the file has it.</p>
-          <button className="btn btn-primary" onClick={() => go('/import')}><IPlus /> Import a deck</button>
-        </section>
-      ) : (
+      {s && s.total === 0 && <GetStarted />}
+      {(
         <>
           <section className="home-hero" style={{ background: 'var(--accent)', color: 'var(--on-accent)', position: 'relative', overflow: 'hidden', viewTransitionName: 'hero' } as React.CSSProperties}>
             <img src="spiral-mark.svg" alt="" aria-hidden="true" className="watermark" />
@@ -93,10 +88,7 @@ export default function Today({ settings }: { settings: Settings; update?: (p: P
             <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 20 }}>
               <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
                 <span style={{ fontWeight: 500, fontSize: 17 }}>Today's plan</span>
-                <span className="row" style={{ gap: 10, alignItems: 'center' }}>
-                  <span className="muted">{s.due + s.newLeft ? `~${s.minutes} min left` : 'All caught up'}</span>
-                  <GoalRing done={goalDone} goal={settings.goalMin} />
-                </span>
+                {s.due + s.newLeft === 0 && <span className="muted">All caught up</span>}
               </div>
               {s.due + s.newLeft > 0 && (
                 <div aria-hidden="true" style={{ display: 'flex', gap: 6 }}>
@@ -105,7 +97,6 @@ export default function Today({ settings }: { settings: Settings; update?: (p: P
               )}
               <div className="row muted" style={{ justifyContent: 'space-between', fontSize: 14 }}>
                 <span><Num value={s.due} /> {s.due === 1 ? 'review' : 'reviews'} due · <Num value={s.newLeft} /> new</span>
-                <span>{s.blocks} {s.blocks === 1 ? 'block' : 'blocks'}</span>
               </div>
               {settings.reviewLimit > 0 && s.dueAll > settings.reviewLimit && <span style={{ fontSize: 14, color: 'var(--on-soft)', background: 'var(--accent-soft)', borderRadius: 12, padding: '8px 10px' }}>Backlog: {s.dueAll} due, but your limit is {settings.reviewLimit} a day. Raise it or add a session to catch up.</span>}
               {p?.daysLeft !== undefined && (p.behind
@@ -124,16 +115,35 @@ export default function Today({ settings }: { settings: Settings; update?: (p: P
   )
 }
 
-/** Daily goal: minutes studied today against your goal. Fills and turns green when you reach it. */
-function GoalRing({ done, goal }: { done: number; goal: number }) {
-  const r = 19, c = 2 * Math.PI * r, p = Math.min(1, goal ? done / goal : 0), hit = p >= 1
+
+/** "Good evening, Het!" — or "Welcome back, Het!" on the first open of a new day. Decided once per visit. */
+function greeting(name: string, hour: number) {
+  const n = name.trim()
+  let back = false
+  try {
+    const today = new Date().toDateString(), seen = sessionStorage.getItem('greet')
+    if (seen) back = seen === 'back'
+    else {
+      const last = localStorage.getItem('lastVisit')
+      back = !!last && last !== today
+      sessionStorage.setItem('greet', back ? 'back' : 'time')
+      localStorage.setItem('lastVisit', today)
+    }
+  } catch { /* storage blocked */ }
+  const base = back ? 'Welcome back' : hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening'
+  return n ? `${base}, ${n}!` : base
+}
+
+/** No cards yet: a gentle start, never a wall. Import a deck or write your own. */
+export function GetStarted() {
   return (
-    <span className="goal-ring" role="img" aria-label={`${done} of ${goal} minutes studied today`} style={{ position: 'relative', width: 46, height: 46, display: 'inline-grid', placeItems: 'center' }}>
-      <svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true" style={{ position: 'absolute', inset: 0 }}>
-        <circle cx="23" cy="23" r={r} fill="none" stroke="var(--soft)" strokeWidth="4.5" />
-        <circle cx="23" cy="23" r={r} fill="none" stroke={hit ? '#30A46C' : 'var(--accent)'} strokeWidth="4.5" strokeLinecap="round" strokeDasharray={`${c * p} ${c}`} transform="rotate(-90 23 23)" />
-      </svg>
-      <span style={{ fontSize: 11, fontWeight: 600, lineHeight: 1, textAlign: 'center' }}>{hit ? '✓' : <Num value={done} />}<br /><span className="muted" style={{ fontWeight: 400, fontSize: 9 }}>{hit ? '' : `/${goal}`}</span></span>
-    </span>
+    <section className="card get-started">
+      <h2>Add your first cards</h2>
+      <p className="muted">Bring in an Anki deck with its history, or write your own cards as you study.</p>
+      <div className="row" style={{ gap: 10, flexWrap: 'wrap' }}>
+        <button className="btn btn-primary" style={{ flex: '1 1 160px' }} onClick={() => go('/import')}>Import a deck</button>
+        <button className="btn btn-soft" style={{ flex: '1 1 160px', background: 'var(--soft)' }} onClick={() => dispatchEvent(new Event('memora:add-card'))}>Write a card</button>
+      </div>
+    </section>
   )
 }
