@@ -7,6 +7,7 @@ import { startDrill } from '../drill'
 import { go, type Settings } from '../settings'
 import { IFlame, IPlus, IUp } from '../ui/Icons'
 import StartBar from '../ui/StartBar'
+import LaptopHome from './LaptopHome'
 import Milestone from '../ui/Milestone'
 import { CountUp, Num } from '../ui/motion'
 import SyncDot from '../ui/SyncDot'
@@ -25,6 +26,8 @@ export default function Today({ settings }: { settings: Settings; update?: (p: P
   const [goalDone, setGoalDone] = useState(0)
   useEffect(() => { minutesToday().then(setGoalDone) }, [])
   const [milestone, setMilestone] = useState<number>()
+  const [wide, setWide] = useState(() => matchMedia('(min-width: 900px)').matches)
+  useEffect(() => { const mq = matchMedia('(min-width: 900px)'); const on = () => setWide(mq.matches); mq.addEventListener('change', on); return () => mq.removeEventListener('change', on) }, [])
   const [prev, setPrev] = useState<{ streak: number; ripple: boolean; blocksDone: number }>()
   useEffect(() => {
     if (!s) return
@@ -50,6 +53,12 @@ export default function Today({ settings }: { settings: Settings; update?: (p: P
   const studied = (ago: number) => (s?.doneToday ? ago < st : ago >= 1 && ago <= st)
   const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return { label: d.toLocaleDateString(undefined, { weekday: 'narrow' }), on: studied(6 - i), today: i === 6 } })
 
+  if (wide && s && s.total > 0) return (
+    <main className="page lhome">
+      <LaptopHome settings={settings} due={s.due} newLeft={s.newLeft} minutes={s.minutes} blocks={s.blocks} streak={st} goalDone={goalDone} daysToExam={days} week={week.map((w) => ({ label: w.label, on: w.on, today: w.today }))} onStart={() => start(settings.focusMin)} />
+      {milestone && <Milestone days={milestone} onClose={() => { kvSet(`milestone:${milestone}`, true); setMilestone(undefined) }} />}
+    </main>
+  )
   return (
     <main className="page home">
       <header>

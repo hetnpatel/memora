@@ -12,7 +12,7 @@ export default defineConfig({
       strategies: 'injectManifest',
       srcDir: 'src',
       filename: 'sw.ts',
-      injectManifest: { globPatterns: ['**/*.{js,css,html,wasm,svg,png}'], maximumFileSizeToCacheInBytes: 5_000_000 },
+      injectManifest: { globPatterns: ['**/*.{js,css,html,wasm,svg,png,woff2}'], maximumFileSizeToCacheInBytes: 5_000_000 },
       manifest: {
         name: 'Memora', short_name: 'Memora', theme_color: '#121317', background_color: '#E9EAEC',
         display: 'standalone', start_url: './',

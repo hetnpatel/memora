@@ -1,4 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import geistUrl from '@fontsource-variable/geist/files/geist-latin-wght-normal.woff2?url'
+
+// The card runs in a sandbox that can't see the app's fonts, so Geist is handed to it as a data URL (made once).
+let geistData = ''
+const geistReady = fetch(geistUrl).then((r) => r.blob()).then((b) => new Promise<string>((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result)); fr.readAsDataURL(b) })).then((d) => { geistData = d }).catch(() => undefined)
 
 const cssVar = (n: string) => getComputedStyle(document.documentElement).getPropertyValue(n).trim()
 
@@ -18,19 +23,21 @@ const maxFit = () => (typeof innerWidth === 'undefined' ? 40 : innerWidth >= 900
 export default function CardFrame({ html, css, fontSize = cardSize(), onAccent = false, fit = false }: { html: string; css: string; fontSize?: number; onAccent?: boolean; fit?: boolean }) {
   const ref = useRef<HTMLIFrameElement>(null)
   const [h, setH] = useState(40)
+  const [, setFontTick] = useState(0)
+  useEffect(() => { if (!geistData) geistReady.then(() => setFontTick(1)) }, [])
   const dark = document.documentElement.dataset.theme === 'dark'
   const color = onAccent ? '#111' : cssVar('--text') || '#111'
   const doc = `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; media-src blob:; style-src 'unsafe-inline'; font-src data:">
 <meta name="color-scheme" content="${dark ? 'dark' : 'light'}">
-<style>:root{color-scheme:${dark ? 'dark' : 'light'}}html,body{margin:0;background:transparent;overflow:hidden;font-family:Inter,system-ui,sans-serif;line-height:1.4;font-feature-settings:'case','calt','cv11';hyphens:auto;text-wrap:pretty;-webkit-font-smoothing:antialiased}sub,sup{line-height:0}
+${geistData ? `<style>@font-face{font-family:'Geist';src:url(${geistData}) format('woff2');font-weight:100 900;font-display:block}</style>` : ''}<style>:root{color-scheme:${dark ? 'dark' : 'light'}}html,body{margin:0;background:transparent;overflow:hidden;font-family:'Geist',system-ui,sans-serif;line-height:1.4;font-feature-settings:'case','calt','cv11';hyphens:auto;text-wrap:pretty;-webkit-font-smoothing:antialiased}sub,sup{line-height:0}
 img{max-width:100%;height:auto;border-radius:12px}.cloze-q{border-bottom:2px dashed currentColor;padding:0 4px}.missing-media{font-size:12px;opacity:.6}
 .io{position:relative;display:inline-block;max-width:100%;line-height:0}.io img{display:block;border-radius:10px}.io-mask{position:absolute;inset:0;width:100%;height:100%}
 .io-active{fill:${cssVar('--accent')};stroke:#111;stroke-width:.004}.io-other{fill:${dark ? '#3A3F48' : '#D6D8DC'};stroke:#111;stroke-width:.003}.io-revealed{fill:none;stroke:${cssVar('--accent')};stroke-width:.008}
 .io-header{font-weight:600;margin-bottom:8px}.io-extra{margin-top:10px;font-size:.85em;opacity:.85}</style>
 <style>${css.replace(/<\/style/gi, '')}</style>
 ${fit ? '<style>html,body{height:100%}body{display:flex;align-items:center;justify-content:center}.fit{max-width:100%;max-height:100%;text-align:center;line-height:1.3}.fit img{max-height:55vh;width:auto}.fit hr{width:60%;margin:.6em auto;opacity:.3}html.over,html.over body{height:auto}html.over body{display:block}html.over .fit{max-height:none;padding:2px 0 12px}</style>' : ''}
-<style>.card{background:transparent!important;color:${color}!important;font-size:${fit ? 'var(--fs,32px)' : fontSize + 'px'}!important;margin:0!important;padding:0!important}
+<style>.card{background:transparent!important;color:${color}!important;font-family:'Geist',system-ui,sans-serif!important;font-size:${fit ? 'var(--fs,32px)' : fontSize + 'px'}!important;margin:0!important;padding:0!important}
 .cloze{background:${onAccent ? '#fff' : cssVar('--accent')}!important;color:#111!important;border-radius:6px;padding:0 6px;font-weight:inherit}</style>
 </head><body class="card${dark ? ' nightMode night_mode' : ''}">${fit ? `<div class="fit">${html}</div>` : html}</body></html>`
 
