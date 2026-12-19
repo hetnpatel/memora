@@ -34,7 +34,9 @@ function media(html: string, url: (n: string) => string | undefined): string {
   html = html.replace(/<img([^>]*?)src=["']?([^"' >]+)["']?([^>]*)>/gi, (m, a, src, b) => {
     if (/^(https?:|data:|blob:)/.test(src)) return m
     const u = url(safeDecode(src))
-    return u ? `<img${a}src="${u}"${b}>` : `<span class="missing-media">${src}</span>`
+    if (u) return `<img${a}src="${u}"${b}>`
+    // Template art (files starting with _, like a deck's logo) is decoration: drop it when missing. Otherwise show a small note.
+    return safeDecode(src).startsWith('_') ? '' : `<span class="missing-media">Image not in this deck: ${src}</span>`
   })
   return html.replace(/\[sound:([^\]]+)\]/g, (_, n) => {
     const u = url(n)
@@ -68,12 +70,13 @@ function occlusion(f: Record<string, string>, ord: number, side: 'q' | 'a'): str
 export function renderCard(model: Model, note: Note, ord: number, side: 'q' | 'a', mediaUrl: (n: string) => string | undefined): string {
   const f: Record<string, string> = {}
   model.flds.forEach((n, i) => (f[n] = note.fields[i] ?? ''))
-  f.Tags = note.tags.join(' ')
+  f.Tags = '' // tags show in Browse and Insights, not printed inside the card (deck templates style them for Anki only)
   if (model.flds.includes('Occlusion') && model.flds.includes('Image')) return media(occlusion(f, ord, side), mediaUrl)
   const t = model.type === 1 ? model.tmpls[0] : model.tmpls[ord] ?? model.tmpls[0]
   const q = fill(t.qfmt, f, ord, 'q')
   const out = side === 'q' ? q : fill(t.afmt, { ...f, FrontSide: q }, ord, 'a')
-  return media(out, mediaUrl)
+  // Links to outside sites (AnkiHub, Khan Academy…) can't open from a card: remove the button and its label.
+  return media(out, mediaUrl).replace(/<a\b[^>]*\bhref\s*=\s*["']?\s*(?:https?:|\/\/|mailto:)[^>]*>[\s\S]*?<\/a>/gi, '')
 }
 
 /** Whether this card's template asks for a typed answer, and for which field. */

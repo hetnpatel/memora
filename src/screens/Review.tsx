@@ -160,10 +160,10 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
         </div>
       )}
       {pomo.phase !== 'focus' && <p className="pill" role="status" style={{ alignSelf: 'center', margin: 0, background: 'var(--accent-soft)', color: 'var(--on-soft)', fontSize: 14 }}>{overtime ? `Finishing the last ${left}` : 'Time’s up. Finish this card, then take your break.'}</p>}
-      <header className="row" style={{ justifyContent: 'space-between' }}>
+      <header className="row review-head" style={{ justifyContent: 'space-between' }}>
         <button className="pill glass" aria-label="End session" onClick={() => go('/')}><IX /></button>
         <TimerRing progress={progress} label={timer} urgent={pomo.phase === 'focus' && pomo.remainingMs < 60_000} tint={blockTint(ratings)} />
-        <span className="pill glass" style={{ whiteSpace: 'nowrap' }}>{q.get('label') ? `${q.get('label')} · ` : ''}{queue ? <Roll text={String(queue.length)} /> : '–'} left</span>
+        <span className="pill glass" style={{ whiteSpace: 'nowrap' }}>{q.get('label') ? `${q.get('label')} · ` : ''}{queue ? <Roll text={String(queue.length)} /> : '–'}<span className="narrow-hide"> left</span></span>
         <span className="row" style={{ gap: 6, flex: 'none' }}>
           <button className="pill glass" aria-label="Related cards" title="Related cards" onClick={() => setRelated(true)} style={{ padding: '8px 11px' }}><ISearch /></button>
           <button className="pill glass" aria-label={`Text size for this deck: ${Math.round(scale * 100)}%`} title="Text size for this deck" onClick={cycleScale} style={{ fontWeight: 600, padding: '8px 11px' }}>Aa{scale !== 1 && <span style={{ fontSize: 12, fontWeight: 400, marginLeft: 4 }}>{Math.round(scale * 100)}%</span>}</button>

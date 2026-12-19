@@ -23,7 +23,14 @@ it('hides only the active cloze', () => {
   expect(renderCard(cloze, cn, 1, 'a', media)).toContain('Na+ and <span class="cloze">glucose</span> go')
 })
 it('marks missing media', () => {
-  expect(renderCard(cloze, cn, 0, 'a', media)).toContain('<span class="missing-media">b.png</span>')
+  expect(renderCard(cloze, cn, 0, 'a', media)).toContain('<span class="missing-media">Image not in this deck: b.png</span>')
+})
+it('drops missing template art, outside links and printed tags', () => {
+  const m = { ...cloze, tmpls: [{ ...cloze.tmpls[0], afmt: '{{cloze:Text}}<img src="_logo.png"><a href="https://app.ankihub.net/x">View Note on AnkiHub</a><div class="tags">{{Tags}}</div>' }] }
+  const out = renderCard(m, { ...cn, tags: ['#AK_MCAT_v2::Kaplan'] }, 0, 'a', media)
+  expect(out).not.toContain('_logo.png')
+  expect(out).not.toContain('AnkiHub')
+  expect(out).not.toContain('AK_MCAT')
 })
 it('strips html for speech', () => {
   expect(stripHtml('<b>Na+</b>&nbsp;and <span class="cloze-q">[...]</span>')).toBe('Na+ and blank')
