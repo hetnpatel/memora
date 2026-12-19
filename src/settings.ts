@@ -6,7 +6,12 @@ export type Settings = { theme: 'light' | 'dark' | 'system'; goalMin: number; mi
 export const DEFAULTS: Settings = { theme: 'system', goalMin: 45, mixTopics: true, palette: 'citrus', ambient: 'off', reverse: false, bury: true, reviewLimit: 0, deck: '', sounds: true, voice: '', voiceRate: 1, focusMin: 25, breakMin: 5, newPerDay: 20, mode: 'glance', examDate: '' }
 
 export function loadSettings(): Settings {
-  try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('settings') ?? '{}') } } catch { return DEFAULTS }
+  try {
+    const saved = JSON.parse(localStorage.getItem('settings') ?? '{}')
+    // Before Auto existed, light was simply the default: move those people to Auto once. A chosen dark stays.
+    if (!saved.sv) { if (saved.theme === 'light') saved.theme = 'system'; saved.sv = 2; localStorage.setItem('settings', JSON.stringify(saved)) }
+    return { ...DEFAULTS, ...saved }
+  } catch { return DEFAULTS }
 }
 
 export function useSettings(): [Settings, (p: Partial<Settings>) => void] {

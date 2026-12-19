@@ -73,7 +73,7 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
     const get = (r: CardRow) => { let p = ahead.current.get(r.key); if (!p) { p = loadCard(r, { reverse: settings.reverse }); ahead.current.set(r.key, p) } return p }
     get(c).then((v) => {
       if (!live) return
-      setCard(v); shownAt.current = Date.now()
+      setCard(v); shownAt.current = Date.now(); shownKey.current = v.key
       // Get the next card ready now so it appears the moment you grade this one.
       for (const k of ahead.current.keys()) if (k !== c.key && k !== queue?.[1]?.key) ahead.current.delete(k)
       if (queue?.[1]) get(queue[1]).catch(() => ahead.current.delete(queue[1].key))
@@ -83,6 +83,7 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
   }, [queue])
 
   const ahead = useRef(new Map<string, Promise<CardView>>())
+  const shownKey = useRef<string>(undefined)
   const [why, setWhy] = useState<{ id: number }>()
   const [leech, setLeech] = useState<CardRow>()
   const [related, setRelated] = useState(false)
@@ -94,12 +95,14 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
   const [lastGrade, setLastGrade] = useState<Rating>()
   const onGrade = useCallback(async (r: Rating) => {
     const c = queue?.[0]
-    if (!c || !card || busy.current || card.key !== c.key) return
+    if (!c || !card || busy.current || card.key !== c.key || shownKey.current !== c.key) return
     busy.current = true
+    shownKey.current = undefined
     setLastGrade(r)
     try {
       const ms = Math.min(Date.now() - shownAt.current, 120_000)
       const { due, id } = await grade(c.key, r, ms)
+      ahead.current.delete(c.key) // its saved view (new/reverse) is out of date now
       undoStack.current.push({ id, rating: r, ms, tags: card.tags })
       setSeq((n) => n + 1)
       setCard(undefined) // never flash (or read aloud) the card just graded
@@ -124,6 +127,7 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
   const onUndo = async () => {
     const top = undoStack.current.pop()
     if (!top) return
+    setWhy(undefined); setLeech(undefined); ahead.current.clear()
     const last = await undoRev(top.id)
     if (!last) return
     pomo.dispatch({ type: 'unrecord', rating: top.rating, ms: top.ms, tags: top.tags })
@@ -191,7 +195,7 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
           <button onClick={() => tagWhy('careless')}>Careless</button>
         </div>
       )}
-      {leech && <LeechSheet row={leech} onClose={() => setLeech(undefined)} />}
+      {leech && <LeechSheet row={leech} onClose={() => setLeech(undefined)} onChanged={(key, gone) => { ahead.current.delete(key); if (gone) setQueue((q) => q?.filter((x) => x.key !== key)) }} />}
       {related && card && <RelatedSheet card={card} onClose={() => setRelated(false)} />}
     </main>
   )

@@ -61,7 +61,7 @@ export function Num({ value, ms = 600 }: { value: number; ms?: number }) {
 
 /** Text whose changed digits roll in (timer, counts); unchanged characters stay still. */
 export function Roll({ text }: { text: string }) {
-  return <span className="roll" aria-label={text}>{text.split('').map((ch, i) => <span key={`${i}:${ch}`} aria-hidden="true" className={/\d/.test(ch) ? 'roll-d' : undefined}>{ch}</span>)}</span>
+  return <span className="roll"><span className="sr-only">{text}</span>{text.split('').map((ch, i) => <span key={`${i}:${ch}`} aria-hidden="true" className={/\d/.test(ch) ? 'roll-d' : undefined}>{ch}</span>)}</span>
 }
 
 /** Tilts its card a few degrees toward the pointer, or with the phone's motion where the browser allows it. */
@@ -83,7 +83,13 @@ export function Tilt({ children, style }: { children: React.ReactNode; style?: R
       tx = ((e.clientX - r.left) / r.width - 0.5) * 6; ty = -((e.clientY - r.top) / r.height - 0.5) * 5; kick()
     }
     const leave = () => { tx = 0; ty = 0; kick() }
-    const orient = (e: DeviceOrientationEvent) => { if (e.gamma == null || e.beta == null) return; tx = Math.max(-4, Math.min(4, e.gamma / 8)); ty = Math.max(-4, Math.min(4, (45 - e.beta) / 10)); kick() }
+    // Ignore tiny sensor jitter so the animation can rest (saves battery).
+    const orient = (e: DeviceOrientationEvent) => {
+      if (e.gamma == null || e.beta == null) return
+      const nx = Math.max(-4, Math.min(4, e.gamma / 8)), ny = Math.max(-4, Math.min(4, (45 - e.beta) / 10))
+      if (Math.abs(nx - tx) < 0.3 && Math.abs(ny - ty) < 0.3) return
+      tx = nx; ty = ny; kick()
+    }
     d.addEventListener('pointermove', move); d.addEventListener('pointerleave', leave)
     addEventListener('deviceorientation', orient)
     return () => { cancelAnimationFrame(raf); d.removeEventListener('pointermove', move); d.removeEventListener('pointerleave', leave); removeEventListener('deviceorientation', orient) }

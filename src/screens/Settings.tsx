@@ -88,7 +88,7 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
       <ReminderPanel />
       <FsrsPanel />
       <OfflinePanel />
-      <ResetButton onReset={() => update({ ...DEFAULTS })} />
+      <ResetButton onReset={() => update({ ...DEFAULTS, deck: s.deck, examDate: s.examDate })} />
       <SyncPanel />
       <BuddiesPanel />
     </main>

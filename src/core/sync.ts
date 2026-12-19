@@ -48,7 +48,7 @@ export async function sync(): Promise<{ pushed: number; pulled: number }> {
     const b = local.slice(i, i + 500)
     const { error } = await supabase.from('revlog').upsert(b.map((r) => ({ user_id: uid, id: r.id, card_key: r.cardKey, rating: r.rating, ts: r.ts, ms: r.ms, source: r.source })), { onConflict: 'user_id,id', ignoreDuplicates: true })
     if (error) throw error
-    await db.revlog.bulkPut(b.map((r) => ({ ...r, synced: 1 as const })))
+    await db.revlog.where('id').anyOf(b.map((r) => r.id)).modify({ synced: 1 })
   }
 
   // Page by the server's insert order (seq), not review time: a device that syncs late still gets pulled.

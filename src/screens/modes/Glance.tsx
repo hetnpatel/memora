@@ -3,6 +3,7 @@ import type { ModeProps } from '../Review'
 import { IUp } from '../../ui/Icons'
 import { answerOnly } from '../../core/render'
 import CardFrame from '../../ui/CardFrame'
+import { keysBlocked } from '../../ui/keys'
 import { cue } from '../../core/cues'
 import { topicOf } from '../../core/insights'
 import { topicColor } from '../../ui/topic'
@@ -21,6 +22,7 @@ export default function Glance({ card, onGrade }: ModeProps) {
 
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      if (keysBlocked(e)) return
       if ((e.target as HTMLElement).tagName === 'BUTTON' && (e.key === ' ' || e.key === 'Enter')) return // let buttons handle their own activation
       if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); flip() }
       else if (flipped && (e.key === 'ArrowLeft' || e.key === '1')) onGrade(1)

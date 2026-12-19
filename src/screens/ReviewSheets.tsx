@@ -1,24 +1,40 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { db, type CardRow } from '../core/db'
 import { searchCards, setSuspended, updateNote, type Hit } from '../core/browse'
 import { stripHtml } from '../core/render'
 import type { CardView } from '../core/cardview'
 
 const Sheet = ({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) => {
-  useEffect(() => { const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose(); addEventListener('keydown', k); return () => removeEventListener('keydown', k) }, [onClose])
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const back = document.activeElement as HTMLElement | null
+    if (!box.current?.contains(document.activeElement)) box.current?.querySelector<HTMLElement>('input, textarea, button')?.focus()
+    const k = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { e.preventDefault(); onClose(); return }
+      if (e.key !== 'Tab' || !box.current) return
+      const f = [...box.current.querySelectorAll<HTMLElement>('button:not([disabled]), input, textarea')]
+      if (!f.length) return
+      const first = f[0], last = f[f.length - 1]
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+    }
+    addEventListener('keydown', k)
+    return () => { removeEventListener('keydown', k); back?.focus?.() }
+  }, [onClose])
   return (
     <div className="more-scrim" style={{ zIndex: 40, display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }} onClick={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-label={label} className="card sheet">{children}</div>
+      <div ref={box} role="dialog" aria-modal="true" aria-label={label} className="card sheet">{children}</div>
     </div>
   )
 }
 
 /** A card you keep missing: rewrite it, set it aside, or keep going. */
-export function LeechSheet({ row, onClose }: { row: CardRow; onClose: () => void }) {
+export function LeechSheet({ row, onClose, onChanged }: { row: CardRow; onClose: () => void; onChanged: (key: string, gone: boolean) => void }) {
   const [fields, setFields] = useState<string[]>()
+  const [orig, setOrig] = useState<string[]>([])
   const [editing, setEditing] = useState(false)
-  useEffect(() => { db.notes.get(row.nid).then((n) => setFields(n?.fields ?? [])) }, [row.nid])
-  const save = async () => { if (fields) await updateNote(row.nid, fields); onClose() }
+  useEffect(() => { db.notes.get(row.nid).then((n) => { setFields(n?.fields ?? []); setOrig(n?.fields ?? []) }) }, [row.nid])
+  // Only fields you changed are written back, so images and formatting elsewhere stay intact.
+  const save = async () => { if (fields && fields.some((f, i) => f !== orig[i])) { await updateNote(row.nid, fields); onChanged(row.key, false) } onClose() }
   return (
     <Sheet label="This card keeps slipping" onClose={onClose}>
       <h2 style={{ margin: 0, fontSize: 22, fontWeight: 500 }}>This card keeps slipping</h2>
@@ -27,7 +43,8 @@ export function LeechSheet({ row, onClose }: { row: CardRow; onClose: () => void
         <>
           {fields.slice(0, 2).map((f, i) => (
             <label key={i} style={{ display: 'flex', flexDirection: 'column', gap: 4 }}><span className="muted" style={{ fontSize: 13 }}>{i ? 'Back' : 'Front'}</span>
-              <textarea rows={3} value={stripHtml(f)} onChange={(e) => setFields(fields.map((x, j) => (j === i ? e.target.value : x)))} style={{ padding: 12, borderRadius: 14, border: '1px solid var(--line)', background: 'var(--soft)' }} />
+              <textarea rows={3} value={f} onChange={(e) => setFields(fields.map((x, j) => (j === i ? e.target.value : x)))} style={{ padding: 12, borderRadius: 14, border: '1px solid var(--line)', background: 'var(--soft)' }} />
+              {/<img|<[a-z]/i.test(orig[i] ?? '') && <span className="muted" style={{ fontSize: 12 }}>This field has formatting or images. Edit around the tags to keep them.</span>}
             </label>
           ))}
           <div className="row"><button className="btn btn-soft" style={{ flex: 1, background: 'var(--soft)' }} onClick={() => setEditing(false)}>Cancel</button><button className="btn btn-primary" style={{ flex: 1 }} onClick={save}>Save rewrite</button></div>
@@ -35,7 +52,7 @@ export function LeechSheet({ row, onClose }: { row: CardRow; onClose: () => void
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <button className="btn btn-primary" onClick={() => setEditing(true)} disabled={!fields}>Rewrite it</button>
-          <button className="btn btn-soft" style={{ background: 'var(--soft)' }} onClick={async () => { await setSuspended(row.key, true); onClose() }}>Set it aside (suspend)</button>
+          <button className="btn btn-soft" style={{ background: 'var(--soft)' }} onClick={async () => { await setSuspended(row.key, true); onChanged(row.key, true); onClose() }}>Set it aside (suspend)</button>
           <button className="btn btn-soft" style={{ background: 'transparent' }} onClick={onClose}>Keep going</button>
         </div>
       )}

@@ -65,11 +65,12 @@ export default function SplitPill({ settings, onStart }: { settings: Settings; o
   const itemAt = (x: number, y: number) => (document.elementFromPoint(x, y) as HTMLElement | null)?.closest<HTMLElement>('[data-glide]') ?? null
   const icons = () => Array.from(glider.current?.querySelectorAll<HTMLElement>('.glide-ico') ?? [])
   const DUR = 340
+  const calm = useRef(typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches)
   const ease = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2) // ease-in-out cubic: calm start and settle
   const frame = (now: number) => {
     const s = sp.current, g = glider.current
     if (!g) return
-    const k = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : Math.min(1, (now - s.t0) / DUR), e = ease(k)
+    const k = calm.current ? 1 : Math.min(1, (now - s.t0) / DUR), e = ease(k)
     s.x = s.fx + (s.tx - s.fx) * e; s.y = s.fy + (s.ty - s.fy) * e; s.w = s.fw + (s.tw - s.fw) * e; s.h = s.fh + (s.th - s.fh) * e
     g.style.transform = `translate3d(${s.x}px, ${s.y}px, 0)`
     g.style.width = `${s.w}px`; g.style.height = `${s.h}px`
@@ -121,7 +122,7 @@ export default function SplitPill({ settings, onStart }: { settings: Settings; o
     <>
       {open && <div className="more-scrim" style={{ zIndex: 20 }} onClick={() => setView('closed')} aria-hidden="true" />}
       <div ref={pill} className={`split-pill${open ? ' open' : ''}`} role={open ? 'toolbar' : undefined} aria-label={open ? 'More actions' : undefined}
-        onPointerMove={glide} onPointerDown={(e) => { downEl.current = itemAt(e.clientX, e.clientY); glide(e) }} onPointerUp={release} onPointerLeave={(e) => e.pointerType === 'mouse' && hide()} onFocus={(e) => moveTo(e.target as HTMLElement)} onBlur={hide}>
+        onPointerMove={glide} onPointerDown={(e) => { downEl.current = itemAt(e.clientX, e.clientY); glide(e) }} onPointerUp={release} onPointerLeave={(e) => e.pointerType === 'mouse' && hide()} onFocus={(e) => moveTo(e.target as HTMLElement)} onBlur={(e) => { if (!pill.current?.contains(e.relatedTarget as Node | null)) hide() }}>
         <span ref={glider} className="split-glider" aria-hidden="true"><span className="glide-ico" /><span className="glide-ico" /></span>
         {!open ? (
           <button data-glide className="split-main" onClick={onStart}>Start {settings.focusMin}-min focus block</button>

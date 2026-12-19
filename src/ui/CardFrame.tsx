@@ -29,7 +29,7 @@ img{max-width:100%;height:auto;border-radius:12px}.cloze-q{border-bottom:2px das
 .io-active{fill:${cssVar('--accent')};stroke:#111;stroke-width:.004}.io-other{fill:${dark ? '#3A3F48' : '#D6D8DC'};stroke:#111;stroke-width:.003}.io-revealed{fill:none;stroke:${cssVar('--accent')};stroke-width:.008}
 .io-header{font-weight:600;margin-bottom:8px}.io-extra{margin-top:10px;font-size:.85em;opacity:.85}</style>
 <style>${css.replace(/<\/style/gi, '')}</style>
-${fit ? '<style>html,body{height:100%}body{display:flex;align-items:center;justify-content:center}.fit{max-width:100%;max-height:100%;text-align:center;line-height:1.3}.fit img{max-height:55vh;width:auto}.fit hr{width:60%;margin:.6em auto;opacity:.3}</style>' : ''}
+${fit ? '<style>html,body{height:100%}body{display:flex;align-items:center;justify-content:center}.fit{max-width:100%;max-height:100%;text-align:center;line-height:1.3}.fit img{max-height:55vh;width:auto}.fit hr{width:60%;margin:.6em auto;opacity:.3}html.over,html.over body{height:auto}html.over body{display:block}html.over .fit{max-height:none;padding:2px 0 12px}</style>' : ''}
 <style>.card{background:transparent!important;color:${color}!important;font-size:${fit ? 'var(--fs,32px)' : fontSize + 'px'}!important;margin:0!important;padding:0!important}
 .cloze{background:${onAccent ? '#fff' : cssVar('--accent')}!important;color:#111!important;border-radius:6px;padding:0 6px;font-weight:inherit}</style>
 </head><body class="card${dark ? ' nightMode night_mode' : ''}">${fit ? `<div class="fit">${html}</div>` : html}</body></html>`
@@ -40,19 +40,24 @@ ${fit ? '<style>html,body{height:100%}body{display:flex;align-items:center;justi
     let ro: ResizeObserver | undefined
     const measure = () => { const b = f.contentDocument?.documentElement; if (b) setH(b.scrollHeight) }
     // Binary-search the largest font size whose text still fits inside the frame.
+    // Fit: the largest text that fits the card, times the deck's size setting. If even small text won't fit,
+    // the card switches to a scrollable layout instead of cutting the passage off.
     const refit = () => {
-      const d = f.contentDocument, box = d?.querySelector('.fit') as HTMLElement | null
-      if (!d || !box || !f.clientHeight) return
+      const d = f.contentDocument, box = d?.querySelector('.fit') as HTMLElement | null, wrap = f.parentElement
+      if (!d || !box || !wrap || !wrap.clientHeight) return
+      const H = wrap.clientHeight, W = wrap.clientWidth, root = d.documentElement
+      root.classList.remove('over'); f.style.height = '100%'
       const k = Number(getComputedStyle(document.documentElement).getPropertyValue('--card-scale')) || 1
-      let lo = Math.round(12 * Math.min(1, k)), hi = Math.max(lo + 2, Math.round(maxFit() * k))
-      const fits = (px: number) => { d.documentElement.style.setProperty('--fs', px + 'px'); return box.scrollHeight <= f.clientHeight && box.scrollWidth <= f.clientWidth + 1 }
+      const fits = (px: number) => { root.style.setProperty('--fs', px + 'px'); return box.scrollHeight <= H && box.scrollWidth <= W + 1 }
+      let lo = 14, hi = maxFit()
       while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (fits(mid)) lo = mid; else hi = mid }
-      d.documentElement.style.setProperty('--fs', lo + 'px')
+      const size = Math.max(12, Math.round(lo * k))
+      if (!fits(size)) { root.classList.add('over'); f.style.height = `${root.scrollHeight}px` }
     }
     const onLoad = () => {
       if (fit) {
         refit()
-        ro = new ResizeObserver(refit); ro.observe(f)
+        ro = new ResizeObserver(refit); if (f.parentElement) ro.observe(f.parentElement)
         addEventListener('memora:cardscale', refit)
         f.contentDocument?.querySelectorAll('img').forEach((im) => im.addEventListener('load', refit))
         return
@@ -65,5 +70,6 @@ ${fit ? '<style>html,body{height:100%}body{display:flex;align-items:center;justi
     return () => { f.removeEventListener('load', onLoad); ro?.disconnect(); removeEventListener('memora:cardscale', refit) }
   }, [doc, fit])
 
-  return <iframe ref={ref} title="Card" sandbox="allow-same-origin" srcDoc={doc} style={{ width: '100%', height: fit ? '100%' : h, border: 0, display: 'block', pointerEvents: 'none', background: 'transparent', colorScheme: dark ? 'dark' : 'light' }} />
+  const frame = <iframe ref={ref} title="Card" sandbox="allow-same-origin" srcDoc={doc} style={{ width: '100%', height: fit ? '100%' : h, border: 0, display: 'block', pointerEvents: 'none', background: 'transparent', colorScheme: dark ? 'dark' : 'light' }} />
+  return fit ? <div className="fitbox" style={{ flex: 1, minHeight: 0, minWidth: 0, width: '100%', overflowY: 'auto', overscrollBehavior: 'contain' }}>{frame}</div> : frame
 }

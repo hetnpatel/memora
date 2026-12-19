@@ -4,6 +4,7 @@ import type { Rating } from '../../core/db'
 import CardFrame from '../../ui/CardFrame'
 import ScribblePad from '../../ui/ScribblePad'
 import { Tilt } from '../../ui/motion'
+import { keysBlocked } from '../../ui/keys'
 import { cue } from '../../core/cues'
 
 const BTN: [Rating, string, string, string][] = [
@@ -19,9 +20,13 @@ export default function Classic({ card, intervals, onGrade }: ModeProps) {
   const drag = useRef<number | null>(null)
   const [dx, setDx] = useState(0)
   const [fly, setFly] = useState(0)
+  const flyT = useRef<ReturnType<typeof setTimeout>>(undefined)
+  useEffect(() => () => clearTimeout(flyT.current), [])
+  const gradeNow = (r: Rating) => { if (!fly) onGrade(r) }
   const [scribble, setScribble] = useState(() => matchMedia('(any-pointer: coarse) and (min-width: 700px)').matches)
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
+      if (keysBlocked(e) || fly) return
       if ((e.target as HTMLElement).tagName === 'INPUT' && e.key !== 'Enter') return
       if (!flipped && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); setFlipped(true) }
       else if (flipped && ['1', '2', '3', '4'].includes(e.key)) onGrade(Number(e.key) as Rating)
@@ -29,7 +34,7 @@ export default function Classic({ card, intervals, onGrade }: ModeProps) {
     }
     addEventListener('keydown', k)
     return () => removeEventListener('keydown', k)
-  }, [flipped, onGrade])
+  }, [flipped, onGrade, fly])
   const ok = card.typeAnswer !== undefined && norm(typed) !== '' && (norm(card.typeAnswer).includes(norm(typed)) || norm(typed).includes(norm(card.typeAnswer)))
 
   return (
@@ -41,7 +46,7 @@ export default function Classic({ card, intervals, onGrade }: ModeProps) {
         onPointerUp={() => {
           if (drag.current === null) return
           drag.current = null
-          if (Math.abs(dx) > 90) { const d = Math.sign(dx); setFly(d); setTimeout(() => onGrade(d < 0 ? 1 : 3), 200) } else setDx(0)
+          if (Math.abs(dx) > 90) { const d = Math.sign(dx); setFly(d); flyT.current = setTimeout(() => onGrade(d < 0 ? 1 : 3), 200) } else setDx(0)
         }}
         onPointerCancel={() => { drag.current = null; setDx(0) }}
         style={{ flex: 1, minHeight: 0, display: 'flex', userSelect: 'none', WebkitUserSelect: 'none', transformOrigin: '50% 120%', position: 'relative', cursor: flipped ? 'grab' : 'pointer', touchAction: flipped ? 'pan-y' : 'auto',
@@ -54,7 +59,7 @@ export default function Classic({ card, intervals, onGrade }: ModeProps) {
       {card.typeAnswer !== undefined && (
         <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <span className="muted" style={{ fontSize: 14 }}>Type your answer</span>
-          <input value={typed} onChange={(e) => setTyped(e.target.value)} disabled={flipped} onKeyDown={(e) => e.key === 'Enter' && setFlipped(true)}
+          <input data-answer value={typed} onChange={(e) => setTyped(e.target.value)} disabled={flipped} onKeyDown={(e) => e.key === 'Enter' && setFlipped(true)}
             style={{ padding: 14, borderRadius: 18, border: '1px solid var(--line)', background: 'var(--card)', fontSize: 17 }} />
           {flipped && <span style={{ fontSize: 14, color: ok ? '#1E7A4F' : '#B3261E' }}>{ok ? '✓ Match' : `✗ Expected: ${card.typeAnswer}`}</span>}
         </label>
@@ -62,7 +67,7 @@ export default function Classic({ card, intervals, onGrade }: ModeProps) {
       {flipped ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 8 }}>
           {BTN.map(([r, label, bg, fg]) => (
-            <button key={r} onClick={() => onGrade(r)} style={{ background: bg, color: fg, borderRadius: 22, minHeight: 68, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+            <button key={r} disabled={!!fly} onClick={() => gradeNow(r)} style={{ background: bg, color: fg, borderRadius: 22, minHeight: 68, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
               <span style={{ fontWeight: 500 }}>{label}</span><span style={{ fontSize: 13, opacity: .8 }}>{intervals?.[r] ?? ''}</span>
             </button>
           ))}

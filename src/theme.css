@@ -253,9 +253,11 @@ input[type='time']::-webkit-calendar-picker-indicator { opacity: 1; cursor: poin
 @keyframes roll-in { from { transform: translateY(-55%); opacity: 0; filter: blur(1px); } to { transform: none; opacity: 1; filter: none; } }
 .skeleton > span { border-radius: 10px; background: linear-gradient(90deg, var(--soft) 0%, color-mix(in srgb, var(--soft) 40%, var(--card)) 50%, var(--soft) 100%); background-size: 200% 100%; animation: sk 1.2s ease-in-out infinite; }
 @keyframes sk { from { background-position: 100% 0; } to { background-position: -100% 0; } }
-.why-bar { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 6px; padding: 8px; border-radius: 999px; animation: rise .3s ease-out; max-width: calc(100vw - 24px); }
+.why-bar { position: fixed; left: 50%; top: calc(env(safe-area-inset-top) + 104px); transform: translateX(-50%); z-index: 30; display: flex; align-items: center; gap: 6px; padding: 8px; border-radius: 999px; animation: rise .3s ease-out; max-width: calc(100vw - 24px); }
 .why-bar button { padding: 9px 13px; border-radius: 999px; background: var(--soft); font-size: 14px; white-space: nowrap; }
-@keyframes rise { from { opacity: 0; transform: translate(-50%, 12px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes rise { from { opacity: 0; transform: translate(-50%, -10px); } to { opacity: 1; transform: translate(-50%, 0); } }
 .sheet { width: 100%; max-width: 560px; border-radius: 28px 28px 0 0; padding: 22px; display: flex; flex-direction: column; gap: 12px; max-height: 80vh; overflow: auto; animation: sheet-up .32s cubic-bezier(.2,.9,.3,1); }
 @keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .roll-d, .skeleton > span, .why-bar, .sheet { animation: none; } }
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
