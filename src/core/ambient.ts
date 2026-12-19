@@ -1,5 +1,6 @@
 import { renderLofi } from './lofiSynth'
-export type Ambient = 'off' | 'brown' | 'rain' | 'lofi' | 'lofi-keys'
+import { renderNature } from './natureSynth'
+export type Ambient = 'off' | 'brown' | 'rain' | 'snow' | 'lofi' | 'lofi-keys'
 
 let ctx: AudioContext | undefined
 let master: GainNode | undefined
@@ -15,26 +16,11 @@ function* make(c: AudioContext, kind: Ambient): Generator<void, AudioBuffer> {
     buf.copyToChannel(L as Float32Array<ArrayBuffer>, 0); buf.copyToChannel(R as Float32Array<ArrayBuffer>, 1)
     return buf
   }
-  const len = c.sampleRate * 8, b = c.createBuffer(2, len, c.sampleRate)
-  for (let ch = 0; ch < 2; ch++) {
-    const d = b.getChannelData(ch)
-    let last = 0, b0 = 0, b1 = 0, b2 = 0, drop = 0
-    for (let i = 0; i < len; i++) {
-      const w = Math.random() * 2 - 1
-      if (kind === 'brown') { last = (last + 0.02 * w) / 1.02; d[i] = last * 3.2 }
-      else {
-        b0 = 0.99765 * b0 + w * 0.099; b1 = 0.963 * b1 + w * 0.2965; b2 = 0.57 * b2 + w * 0.35
-        if (Math.random() < 0.00007) drop = 0.4 + Math.random() * 0.35 // ~3 soft drops a second
-        drop *= 0.9993
-        last = 0.92 * last + 0.08 * w // smooth the drops so they patter instead of crackle
-        d[i] = (b0 + b1 + b2) * 0.055 + last * drop * 0.9
-      }
-      if ((i & 16383) === 0) yield
-    }
-    const fade = c.sampleRate * 0.05 // soften the loop seam
-    for (let i = 0; i < fade; i++) { d[i] *= i / fade; d[len - 1 - i] *= i / fade }
-  }
-  return b
+  // Rainstorm (heavy rain, distant thunder), deep brown noise, and a snowstorm by the fire
+  const [L, R] = yield* renderNature(kind === 'rain' ? 'rain-storm' : kind === 'snow' ? 'snow-fire' : 'brown-deep', c.sampleRate, 20)
+  const buf = c.createBuffer(2, L.length, c.sampleRate)
+  buf.copyToChannel(L as Float32Array<ArrayBuffer>, 0); buf.copyToChannel(R as Float32Array<ArrayBuffer>, 1)
+  return buf
 }
 
 /** Builds a take a slice at a time, handing the thread back between slices so taps and swipes stay smooth. */
@@ -96,7 +82,7 @@ export function playAmbient(kind: Ambient) {
   ready.then(() => {
     if (my !== gen || !master) return
     master.gain.setValueAtTime(0, c.currentTime)
-    master.gain.linearRampToValueAtTime(kind === 'rain' ? 0.4 : kind.startsWith('lofi') ? 0.55 : 0.5, c.currentTime + 2.5)
+    master.gain.linearRampToValueAtTime(kind.startsWith('lofi') ? 0.55 : 0.6, c.currentTime + 2.5)
     schedule(kind, c.currentTime + 0.05, my)
   })
 }

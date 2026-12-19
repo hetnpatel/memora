@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 
 export type Mode = 'glance' | 'classic' | 'audio'
 export type Palette = 'citrus' | 'sage' | 'ocean' | 'midnight' | 'sakura' | 'clay'
-export type Settings = { theme: 'light' | 'dark' | 'system'; goalMin: number; mixTopics: boolean; navStyle: 'tabs' | 'sheet'; name: string; onboarded: boolean; palette: Palette; ambient: 'off' | 'brown' | 'rain' | 'lofi' | 'lofi-keys'; reverse: boolean; bury: boolean; reviewLimit: number; deck: string; sounds: boolean; voice: string; voiceRate: number; voicePitch: number; focusMin: number; breakMin: number; newPerDay: number; mode: Mode; examDate: string }
+export type Settings = { theme: 'light' | 'dark' | 'system'; goalMin: number; mixTopics: boolean; navStyle: 'tabs' | 'sheet'; name: string; onboarded: boolean; palette: Palette; ambient: 'off' | 'brown' | 'rain' | 'snow' | 'lofi' | 'lofi-keys'; reverse: boolean; bury: boolean; reviewLimit: number; deck: string; sounds: boolean; voice: string; voiceRate: number; voicePitch: number; focusMin: number; breakMin: number; newPerDay: number; mode: Mode; examDate: string }
 export const DEFAULTS: Settings = { theme: 'system', goalMin: 45, mixTopics: true, navStyle: 'tabs', name: '', onboarded: false, palette: 'citrus', ambient: 'off', reverse: false, bury: true, reviewLimit: 0, deck: '', sounds: true, voice: '', voiceRate: 1, voicePitch: 1, focusMin: 25, breakMin: 5, newPerDay: 20, mode: 'glance', examDate: '' }
 
 export function loadSettings(): Settings {

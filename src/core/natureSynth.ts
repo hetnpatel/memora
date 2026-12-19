@@ -66,13 +66,13 @@ export function* renderNature(kind: NatureKind, sr: number, seconds = 20, seed =
         }
       }
       d[i] = v
-      if ((i & 32767) === 0) yield
+      if ((i & 8191) === 0) yield
     }
   }
   // level to about -6 dBFS, soft-limit, short fades for crossfading
   let peak = 0
-  for (const d of out) for (let i = 0; i < len; i++) peak = Math.max(peak, Math.abs(d[i]))
+  for (const d of out) for (let i = 0; i < len; i++) { peak = Math.max(peak, Math.abs(d[i])); if ((i & 65535) === 0) yield }
   const g = 0.5 / Math.max(peak, 1e-6), fade = Math.floor(sr * 0.3)
-  for (const d of out) for (let i = 0; i < len; i++) { const f = Math.min(1, i / fade, (len - 1 - i) / fade); d[i] = Math.tanh(d[i] * g * 1.2) / 1.2 * f }
+  for (const d of out) for (let i = 0; i < len; i++) { const f = Math.min(1, i / fade, (len - 1 - i) / fade); d[i] = Math.tanh(d[i] * g * 1.2) / 1.2 * f; if ((i & 16383) === 0) yield }
   return out
 }
