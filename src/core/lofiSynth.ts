@@ -1,0 +1,137 @@
+/**
+ * A small lo-fi music engine: real musical parts instead of drones.
+ * Electric-piano chords (FM "Rhodes"), round bass, soft swung drums, vinyl texture, a little room reverb.
+ * Styles:
+ *  - beats: classic lo-fi hip-hop study beat, 72 BPM, ii–V–I–vi, boom-bap drums
+ *  - keys:  no drums, slow broken chords over a warm bed with gentle rain
+ *  - jazz:  brushed drums, walking bass, jazz comping, a touch faster
+ * Written as a generator so a long render can hand the thread back between chunks.
+ */
+export type LofiStyle = 'beats' | 'keys' | 'jazz'
+
+const mtof = (m: number) => 440 * 2 ** ((m - 69) / 12)
+
+function rng(seed: number) {
+  return () => { seed |= 0; seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
+}
+
+// [bass, voicing] in MIDI notes
+const PROGS: Record<LofiStyle, [number, number[]][][]> = {
+  beats: [
+    [[38, [53, 57, 60, 64]], [43, [53, 59, 64, 69]], [36, [52, 55, 59, 62]], [45, [55, 60, 64, 71]]], // Dm9 G13 Cmaj9 Am9
+    [[41, [52, 57, 60, 64]], [40, [50, 55, 59, 62]], [38, [53, 57, 60, 64]], [43, [53, 59, 62, 65]]], // Fmaj7 Em7 Dm9 G7
+  ],
+  keys: [
+    [[41, [53, 57, 60, 64]], [40, [52, 55, 59, 62]], [38, [50, 53, 57, 60, 64]], [36, [48, 52, 55, 59, 62]]], // Fmaj9 Em7 Dm9 Cmaj9
+    [[36, [52, 55, 59, 62]], [45, [52, 55, 60, 64]], [41, [53, 57, 60, 64]], [43, [53, 59, 62, 65]]],
+  ],
+  jazz: [
+    [[38, [53, 57, 60, 64]], [43, [53, 59, 64, 69]], [36, [52, 55, 59, 62]], [33, [55, 60, 63, 67]]], // Dm9 G13 Cmaj9 A7alt-ish
+    [[41, [52, 57, 60, 64]], [46, [52, 56, 58, 62]], [45, [55, 60, 64, 67]], [38, [53, 57, 60, 64]]],
+  ],
+}
+
+export function* renderLofi(style: LofiStyle, sr: number, bars = 8, seed = Math.floor(Math.random() * 1e9)): Generator<void, [Float32Array, Float32Array]> {
+  const R = rng(seed)
+  const bpm = style === 'jazz' ? 84 : style === 'keys' ? 66 : 72
+  const beat = 60 / bpm, bar = beat * 4, len = Math.ceil(bar * bars * sr)
+  const L = new Float32Array(len), Rt = new Float32Array(len)
+  const chordBus = new Float32Array(len), drumBus = new Float32Array(len)
+  const prog = PROGS[style][Math.floor(R() * PROGS[style].length)]
+  const swing = (b: number) => { const whole = Math.floor(b), frac = b - whole; return whole + (frac >= 0.5 ? 0.5 + (frac - 0.5) * 0.8 + 0.08 : frac * 1.16) } // ~58% swing on 8ths
+
+  // Electric piano: two-operator FM with a short bright attack that mellows, gentle tremolo.
+  const ep = (t0: number, midi: number, dur: number, vel: number, pan: number) => {
+    const f = mtof(midi), n = Math.min(len, Math.floor((t0 + dur + 1.2) * sr)), s0 = Math.floor(t0 * sr)
+    for (let i = Math.max(0, s0); i < n; i++) {
+      const t = (i - s0) / sr
+      const env = (t < 0.006 ? t / 0.006 : Math.exp(-t / 2.2)) * (t > dur ? Math.exp(-(t - dur) / 0.22) : 1)
+      const idx = 1.1 * Math.exp(-t / 0.35) + 0.25
+      let v = Math.sin(2 * Math.PI * f * t + idx * Math.sin(2 * Math.PI * f * t)) + 0.12 * Math.sin(2 * Math.PI * 4 * f * t) * Math.exp(-t / 0.08)
+      v *= env * vel * (1 + 0.05 * Math.sin(2 * Math.PI * 4.2 * t))
+      chordBus[i] += v * (1 - pan) * 0.5; L[i] += v * (1 - pan) * 0.18; Rt[i] += v * (1 + pan) * 0.18
+    }
+  }
+  const bass = (t0: number, midi: number, dur: number, vel: number) => {
+    const f = mtof(midi), s0 = Math.floor(t0 * sr), n = Math.min(len, Math.floor((t0 + dur + 0.3) * sr))
+    let ph = 0
+    for (let i = Math.max(0, s0); i < n; i++) {
+      const t = (i - s0) / sr
+      const env = Math.min(1, t / 0.012) * (t > dur ? Math.exp(-(t - dur) / 0.08) : Math.exp(-t / 1.8))
+      ph += 2 * Math.PI * f / sr
+      const v = (Math.sin(ph) + 0.18 * Math.sin(2 * ph)) * env * vel * 0.34
+      L[i] += v; Rt[i] += v
+    }
+  }
+  let lp = 0
+  const noise = () => R() * 2 - 1
+  const kick = (t0: number, vel: number) => {
+    const s0 = Math.floor(t0 * sr); let ph = 0
+    for (let i = s0; i < Math.min(len, s0 + sr * 0.45); i++) { const t = (i - s0) / sr; ph += 2 * Math.PI * (48 + 75 * Math.exp(-t / 0.035)) / sr; drumBus[i] += Math.sin(ph) * Math.exp(-t / 0.22) * vel * 0.55 }
+  }
+  const snare = (t0: number, vel: number, brush = false) => {
+    const s0 = Math.floor(t0 * sr), d = brush ? 0.22 : 0.16
+    for (let i = s0; i < Math.min(len, s0 + sr * (d * 4)); i++) {
+      const t = (i - s0) / sr, w = noise(); lp = 0.55 * lp + 0.45 * w
+      drumBus[i] += ((w - lp) * 0.6 + lp * 0.4) * Math.exp(-t / d) * vel * (brush ? 0.12 : 0.22) + (brush ? 0 : Math.sin(2 * Math.PI * 190 * t) * Math.exp(-t / 0.05) * vel * 0.14)
+    }
+  }
+  const hat = (t0: number, vel: number, open = false) => {
+    const s0 = Math.floor(t0 * sr), d = open ? 0.18 : 0.035; let p = 0
+    for (let i = s0; i < Math.min(len, s0 + sr * d * 5); i++) { const t = (i - s0) / sr, w = noise(); const hp = w - p; p = w; drumBus[i] += hp * Math.exp(-t / d) * vel * 0.06 }
+  }
+
+  for (let b = 0; b < bars; b++) {
+    const [root, voicing] = prog[b % prog.length], t = b * bar
+    if (style === 'keys') {
+      // slow broken chord: low to high, then a soft top note
+      voicing.forEach((m, k) => ep(t + k * beat * 0.5 + R() * 0.02, m, bar - k * beat * 0.5, 0.36 - k * 0.02, k % 2 ? 0.25 : -0.25))
+      ep(t + beat * 2.5 + R() * 0.05, voicing[voicing.length - 1] + 12, beat * 1.5, 0.16, 0.3)
+      bass(t, root, bar * 0.95, 0.75)
+    } else {
+      voicing.forEach((m, k) => ep(t + k * 0.012 + R() * 0.01, m, beat * (style === 'jazz' ? 1.4 : 2.6), 0.3 + R() * 0.06, (k / (voicing.length - 1)) * 0.6 - 0.3))
+      const re = style === 'jazz' ? [1.5, 2.5 + (R() < 0.5 ? 0.5 : 0), 3.5] : [2.5]
+      for (const rb of re) if (R() < 0.8) voicing.forEach((m, k) => ep(t + swing(rb) * beat + k * 0.01, m, beat * 0.9, 0.2 + R() * 0.05, (k / (voicing.length - 1)) * 0.6 - 0.3))
+      if (style === 'jazz') {
+        const walk = [root, root + 4 + (R() < 0.5 ? -1 : 0), root + 7, root + 9 + (R() < 0.5 ? 1 : -2)]
+        walk.forEach((m, q) => bass(t + q * beat, m, beat * 0.9, 0.7))
+        for (let q = 0; q < 4; q++) { hat(t + q * beat, 0.9, true); if (q % 2) hat(t + (q + 0.66) * beat, 0.5); if (q % 2) snare(t + q * beat, 0.8, true) }
+        for (let q = 0; q < 8; q++) snare(t + q * beat * 0.5, 0.22 + R() * 0.1, true) // brush swirl
+        kick(t, 0.45); kick(t + 2 * beat, 0.35)
+      } else {
+        bass(t, root, beat * 1.8, 0.8); bass(t + swing(2.5) * beat, root, beat * 0.8, 0.6); if (R() < 0.6) bass(t + 3.5 * beat, root + 7, beat * 0.45, 0.5)
+        kick(t, 1); kick(t + swing(2.5) * beat, 0.8); if (R() < 0.35) kick(t + swing(1.5) * beat, 0.55)
+        snare(t + beat, 0.85); snare(t + 3 * beat, 0.9)
+        for (let e = 0; e < 8; e++) hat(t + swing(e / 2) * beat, e % 2 ? 0.45 + R() * 0.15 : 0.8)
+      }
+    }
+    yield
+  }
+
+  // Room: two short feedback delays on the chords, spread across the stereo field
+  const d1 = Math.floor(0.043 * sr), d2 = Math.floor(0.067 * sr), tail = new Float32Array(len)
+  for (let i = 0; i < len; i++) { tail[i] = chordBus[i] + (i >= d1 ? tail[i - d1] * 0.42 : 0) + (i >= d2 ? tail[i - d2] * 0.3 : 0); if ((i & 65535) === 0) yield }
+  // Texture: vinyl crackle and hiss for all; soft rain for keys
+  let crack = 0, rain1 = 0, rain2 = 0, dl = 0, dr = 0, lpL = 0, lpR = 0
+  const cut = style === 'keys' ? 0.42 : 0.55 // gentle low-pass for warmth
+  let peak = 0
+  for (let i = 0; i < len; i++) {
+    const w = noise()
+    if (R() < 0.00004) crack = 0.2 + R() * 0.25
+    crack *= 0.94
+    rain1 = 0.985 * rain1 + 0.015 * w; rain2 = 0.85 * rain2 + 0.15 * rain1
+    const tex = w * crack * 0.06 + w * 0.004 + (style === 'keys' ? rain2 * 0.4 : 0)
+    // drums: soft low-pass, a little lower in the mix
+    dl = 0.6 * dl + 0.4 * drumBus[i]; dr = dl
+    let l = L[i] + tail[i] * 0.16 + dl * 0.9 + tex, r = Rt[i] + (i > 400 ? tail[i - 400] : 0) * 0.16 + dr * 0.9 + tex
+    lpL += cut * (l - lpL); lpR += cut * (r - lpR)
+    l = Math.tanh(lpL * 1.3) / 1.3; r = Math.tanh(lpR * 1.3) / 1.3
+    L[i] = l; Rt[i] = r
+    peak = Math.max(peak, Math.abs(l), Math.abs(r))
+    if ((i & 65535) === 0) yield
+  }
+  // Level to about -4 dBFS, short fades so takes crossfade cleanly
+  const g = 0.63 / Math.max(peak, 1e-6), fade = Math.floor(sr * 0.08)
+  for (let i = 0; i < len; i++) { const f = Math.min(1, i / fade, (len - 1 - i) / fade); L[i] *= g * f; Rt[i] *= g * f }
+  return [L, Rt]
+}
