@@ -1,3 +1,4 @@
+import { Check, Hourglass, RotateCcw, Zap } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import type { ModeProps } from '../Review'
 import type { Rating } from '../../core/db'
@@ -8,9 +9,9 @@ import { keysBlocked } from '../../ui/keys'
 import { cue } from '../../core/cues'
 
 const BTN: [Rating, string, string, string][] = [
-  [1, 'Again', 'var(--miss-b)', 'var(--text)'], [2, 'Hard', 'var(--accent-soft)', 'var(--on-soft)'],
-  [3, 'Good', 'var(--primary)', 'var(--on-primary)'], [4, 'Easy', 'var(--accent)', '#111'],
+  [1, 'Again', 'again', ''], [2, 'Hard', 'hard', ''], [3, 'Good', 'good', ''], [4, 'Easy', 'easy', ''],
 ]
+const GICON = { 1: RotateCcw, 2: Hourglass, 3: Check, 4: Zap } as const
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 
 /** Show answer, then four buttons with next intervals; optional typed answer. */
@@ -66,11 +67,13 @@ export default function Classic({ card, intervals, onGrade }: ModeProps) {
       )}
       {flipped ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 8 }}>
-          {BTN.map(([r, label, bg, fg]) => (
-            <button key={r} disabled={!!fly} onClick={() => gradeNow(r)} style={{ background: bg, color: fg, borderRadius: 22, minHeight: 68, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 2 }}>
-              <span style={{ fontWeight: 500 }}>{label}</span><span style={{ fontSize: 13, opacity: .8 }}>{intervals?.[r] ?? ''}</span>
+          {BTN.map(([r, label, tone]) => { const Ico = GICON[r]; return (
+            <button key={r} className={`grade-btn ${tone}`} disabled={!!fly} onClick={() => gradeNow(r)}>
+              <Ico size={18} strokeWidth={2} aria-hidden="true" />
+              <span className="g-label">{label}</span><span className="g-ivl">{intervals?.[r] ?? ''}</span>
+              <kbd aria-hidden="true">{r}</kbd>
             </button>
-          ))}
+          ) })}
         </div>
       ) : (
         <>

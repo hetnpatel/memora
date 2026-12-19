@@ -3,6 +3,7 @@ import { listDecks } from '../core/study'
 import { DEFAULTS, go, type Mode, type Palette, type Settings } from '../settings'
 import Stepper from '../ui/Stepper'
 import OfflinePanel from './OfflinePanel'
+import DecksPanel from './DecksPanel'
 
 /** Width that fits the chosen option, so the arrow sits right after the text. */
 const fit = (label: string) => `calc(${label.length * 0.6}em + 50px)`
@@ -96,6 +97,7 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
       <VoicePanel settings={s} update={update} />
       <ReminderPanel />
       <FsrsPanel />
+      <DecksPanel settings={s} update={update} />
       <OfflinePanel />
       <ResetButton onReset={() => update({ ...DEFAULTS, deck: s.deck, examDate: s.examDate })} />
       <SyncPanel />

@@ -1,3 +1,4 @@
+import { stripHtml } from '../core/render'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { loadCard, type CardView } from '../core/cardview'
 import { scaleFor, setScale } from '../core/textscale'
@@ -84,10 +85,10 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
 
   const ahead = useRef(new Map<string, Promise<CardView>>())
   const shownKey = useRef<string>(undefined)
-  const [why, setWhy] = useState<{ id: number }>()
+  const [why, setWhy] = useState<{ id: number; q: string }>()
   const [leech, setLeech] = useState<CardRow>()
   const [related, setRelated] = useState(false)
-  useEffect(() => { if (!why) return; const t = setTimeout(() => setWhy(undefined), 6000); return () => clearTimeout(t) }, [why])
+  useEffect(() => { if (!why) return; const t = setTimeout(() => setWhy(undefined), 9000); return () => clearTimeout(t) }, [why])
   const tagWhy = (w: Why) => { if (why) db.revlog.update(why.id, { why: w }); setWhy(undefined) }
   const [scale, setScaleState] = useState(1)
   const applyScale = (deck: string) => { const v = scaleFor(deck); setScaleState(v); document.documentElement.style.setProperty('--card-scale', String(v)); dispatchEvent(new Event('memora:cardscale')) }
@@ -111,7 +112,7 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
       pomo.dispatch({ type: 'record', rating: r, ms, tags: card.tags })
       setRatings((x) => [...x, r])
       if (r === 1) {
-        setWhy({ id })
+        setWhy({ id, q: stripHtml(card.q.replace(/<span class="cloze-q">[\s\S]*?<\/span>/g, '[…]')).replace(/\s+/g, ' ').trim().slice(0, 90) })
         const after = await db.cards.get(c.key)
         if (after && after.lapses >= 4 && after.lapses % 4 === 0) setLeech(after)
       } else setWhy(undefined)
@@ -151,7 +152,7 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
 
   const Body = mode === 'audio' ? Audio : mode === 'classic' ? Classic : Glance
   return (
-    <main className="page" style={{ maxWidth: 720, height: '100%', position: 'relative' }}>
+    <main className="page study" style={{ maxWidth: 720, height: '100%', position: 'relative' }}>
       {pomo.phase === 'focus' && <div className="ambience" aria-hidden="true" />}
       {pomo.phase === 'focus' && !dismissed && shouldSuggestBreak(ratings, min * 60_000 - pomo.remainingMs) && (
         <div className="card row" role="status" style={{ padding: '10px 12px', gap: 8, justifyContent: 'space-between', background: 'var(--accent-soft)', color: 'var(--on-soft)' }}>
@@ -170,6 +171,7 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
           <button className="pill glass" aria-label="Undo last grade" onClick={onUndo} style={{ padding: '8px 11px' }}><IUndo /></button>
         </span>
       </header>
+      {queue?.[0] && <div className="study-meta" aria-hidden="true"><span>{queue[0].deck.split('::')[0]}</span>{topicOf(queue[0].tags) && <><i /> <span>{topicOf(queue[0].tags)}</span></>}</div>}
       <div className="grade-bar" data-grade={lastGrade ?? ''} style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0,1fr))', gap: 6 }} aria-hidden="true">
         {Array.from({ length: 6 }, (_, i) => {
           const at = Math.min(5, Math.floor(progress * 6))
@@ -188,12 +190,14 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
         <Body key={`${card.key}:${seq}`} card={card} intervals={intervals} onGrade={onGrade} timer={timer} left={queue?.length ?? 0} />
       ) : <SkeletonCard />}
       {why && (
-        <div className="why-bar glass" role="group" aria-label="Why did you miss it?">
-          <span className="muted" style={{ fontSize: 13, padding: '0 6px' }}>Why?</span>
-          <button onClick={() => tagWhy('unknown')}>Didn't know</button>
-          <button onClick={() => tagWhy('mixed')}>Mixed up</button>
-          <button onClick={() => tagWhy('careless')}>Careless</button>
-        </div>
+        <aside key={why.id} className="why-panel" role="group" aria-label="Why did you miss it?">
+          <span className="why-title">Why did you miss it?</span>
+          {why.q && <span className="why-q">“{why.q}{why.q.length >= 90 ? '…' : ''}”</span>}
+          <button onClick={() => tagWhy('unknown')}><i style={{ background: '#E5484D' }} />Didn’t know it</button>
+          <button onClick={() => tagWhy('mixed')}><i style={{ background: '#F59E0B' }} />Mixed it up</button>
+          <button onClick={() => tagWhy('careless')}><i style={{ background: '#3E8EF7' }} />Careless slip</button>
+          <button className="why-skip" onClick={() => setWhy(undefined)}>Skip</button>
+        </aside>
       )}
       {leech && <LeechSheet row={leech} onClose={() => setLeech(undefined)} onChanged={(key, gone) => { ahead.current.delete(key); if (gone) setQueue((q) => q?.filter((x) => x.key !== key)) }} />}
       {related && card && <RelatedSheet card={card} onClose={() => setRelated(false)} />}

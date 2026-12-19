@@ -5,7 +5,7 @@ import { readAnkiPackage } from './anki'
 import { buildApkg } from './fixture'
 import { rebuildStates, buildQueue, grade, balancedDue } from './scheduler'
 import { loadCard } from './cardview'
-import { customKeys, addCard, cardHistory, listDecks } from './study'
+import { customKeys, addCard, cardHistory, listDecks, listRootDecks, deleteDeck } from './study'
 
 beforeEach(async () => {
   await db.delete(); await db.open()
@@ -71,4 +71,20 @@ it('balances review load by moving a due date to the lightest nearby day', async
   expect(dayKey(d)).not.toBe(dayKey(target))
   expect(Math.abs(d.getTime() - target.getTime())).toBeLessThanOrEqual(2 * D + 1)
   expect(await balancedDue(new Date(now.getTime() + D), now)).toEqual(new Date(now.getTime() + D)) // short intervals stay put
+})
+
+it('removes a whole deck with its history, notes and images, and keeps other decks', async () => {
+  await addCard('Mine', 'Kept')
+  const roots = await listRootDecks()
+  const imported = roots.find((r) => r.deck !== 'My cards')!
+  const revsBefore = await db.revlog.count()
+  const removed = await deleteDeck(imported.deck)
+  expect(removed).toBe(imported.cards)
+  expect((await listRootDecks()).map((r) => r.deck)).toEqual(['My cards'])
+  expect(await db.cards.count()).toBe(1)
+  expect(await db.notes.count()).toBe(1)
+  expect(await db.revlog.count()).toBeLessThanOrEqual(revsBefore)
+  const keep = (await db.cards.toArray())[0].key
+  expect((await db.revlog.toArray()).every((r) => r.cardKey === keep)).toBe(true)
+  expect(await db.media.count()).toBe(0)
 })

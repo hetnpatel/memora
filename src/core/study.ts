@@ -54,3 +54,37 @@ export async function examKeys(n: number): Promise<string[]> {
   for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]] }
   return pool.slice(0, n)
 }
+
+/** Top-level decks (subdecks rolled up), for managing what is on this device. */
+export async function listRootDecks(): Promise<{ deck: string; cards: number }[]> {
+  const by = new Map<string, number>()
+  await db.cards.each((c) => { const root = c.deck.split('::')[0]; by.set(root, (by.get(root) ?? 0) + 1) })
+  return [...by].sort((a, b) => a[0].localeCompare(b[0])).map(([deck, cards]) => ({ deck, cards }))
+}
+
+/**
+ * Removes a deck and all its subdecks from this device: its cards, their review history,
+ * notes no other card uses, and images no remaining note needs. Returns how many cards were removed.
+ */
+export async function deleteDeck(root: string): Promise<number> {
+  const inDeck = (d: string) => d === root || d.startsWith(root + '::')
+  const gone = await db.cards.filter((c) => inDeck(c.deck)).toArray()
+  if (!gone.length) return 0
+  const keys = gone.map((c) => c.key), nids = [...new Set(gone.map((c) => c.nid))]
+  await db.transaction('rw', db.cards, db.revlog, db.notes, async () => {
+    for (let i = 0; i < keys.length; i += 2000) {
+      const part = keys.slice(i, i + 2000)
+      await db.cards.bulkDelete(part)
+      await db.revlog.where('cardKey').anyOf(part).delete()
+    }
+    const still = new Set((await db.cards.where('nid').anyOf(nids).toArray()).map((c) => c.nid))
+    await db.notes.bulkDelete(nids.filter((n) => !still.has(n)))
+  })
+  // images live under "<import scope>/<name>": drop a scope's images once no note from it remains
+  const scopes = new Set<string>()
+  await db.notes.each((n) => { if ((n as { scope?: string }).scope) scopes.add((n as { scope?: string }).scope!) })
+  const orphan = new Set<string>()
+  await db.media.each((m) => { const s = m.name.includes('/') ? m.name.slice(0, m.name.indexOf('/')) : ''; if (s && !scopes.has(s)) orphan.add(m.name) })
+  if (orphan.size) await db.media.bulkDelete([...orphan])
+  return keys.length
+}
