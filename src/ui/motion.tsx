@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import Logo from './Logo'
 
 export const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -16,20 +15,56 @@ export function CountUp({ from, to, ms = 900 }: { from: number; to: number; ms?:
   return <>{v}</>
 }
 
-/** The mark starts large and spirals inward until it settles into the logo, then the app fades in. Once per visit. */
+// The logo's spiral (its six folds), then eight more quarter turns that each shrink by the golden ratio,
+// so the line keeps tightening toward the center before the folds fill in.
+const SPIRAL = (() => {
+  let d = 'M33 22.5A34 34 0 0 1 67 56.5A21 21 0 0 1 46 77.5A13 13 0 0 1 33 64.5A8 8 0 0 1 41 56.5A5 5 0 0 1 46 61.5A3 3 0 0 1 43 64.5'
+  let x = 43, y = 64.5, dx = -1, dy = 0, r = 3
+  for (let k = 0; k < 8; k++) {
+    r /= 1.618
+    const nx = -dy, ny = dx // turn right (clockwise on screen)
+    x += r * (dx + nx); y += r * (dy + ny); dx = nx; dy = ny
+    d += `A${r.toFixed(3)} ${r.toFixed(3)} 0 0 1 ${x.toFixed(3)} ${y.toFixed(3)}`
+  }
+  return d
+})()
+const SPLASH_FOLDS: [string, string][] = [
+  ['M33 56.5L33.00 22.50A34 34 0 0 1 67.00 56.50Z', '#F3EDE2'], ['M46 56.5L67.00 56.50A21 21 0 0 1 46.00 77.50Z', '#FF9F1C'],
+  ['M46 64.5L46.00 77.50A13 13 0 0 1 33.00 64.50Z', '#C66A0A'], ['M41 64.5L33.00 64.50A8 8 0 0 1 41.00 56.50Z', '#F3EDE2'],
+  ['M41 61.5L41.00 56.50A5 5 0 0 1 46.00 61.50Z', '#FF9F1C'], ['M43 61.5L46.00 61.50A3 3 0 0 1 43.00 64.50Z', '#C66A0A'],
+]
+
+/**
+ * Opening: a faint line sketches the spiral, a bright glowing pass follows it and keeps winding smaller and
+ * smaller toward the center, then the folds fill in, the tile appears, and the app fades in. Once per visit.
+ */
 export function Splash() {
   const [stage, setStage] = useState<'in' | 'out' | 'done'>(() => { try { return !sessionStorage.getItem('splash') && !reduced() ? 'in' : 'done' } catch { return 'done' } })
   useEffect(() => {
     if (stage === 'done') return
     try { sessionStorage.setItem('splash', '1') } catch { /* ignore */ }
     const root = document.documentElement
-    const a = setTimeout(() => { setStage('out'); root.classList.add('revealing') }, 1900)
-    const b = setTimeout(() => setStage('done'), 2400)
-    const c = setTimeout(() => root.classList.remove('revealing'), 2750)
+    const a = setTimeout(() => { setStage('out'); root.classList.add('revealing') }, 2900)
+    const b = setTimeout(() => setStage('done'), 3450)
+    const c = setTimeout(() => root.classList.remove('revealing'), 3800)
     return () => { clearTimeout(a); clearTimeout(b); clearTimeout(c) }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   if (stage === 'done') return null
-  return <div className={`splash${stage === 'out' ? ' leaving' : ''}`} aria-hidden="true"><div className="splash-mark"><span className="splash-logo"><Logo size={104} /></span><span className="splash-word">Memora</span></div></div>
+  return (
+    <div className={`splash${stage === 'out' ? ' leaving' : ''}`} aria-hidden="true">
+      <div className="splash-mark">
+        <svg className="splash-svg" width="112" height="112" viewBox="0 0 100 100">
+          <rect className="sp-tile" width="100" height="100" rx="22.5" fill="#121317" />
+          <g transform="translate(50 50) scale(1.18) translate(-50 -50)">
+            {SPLASH_FOLDS.map(([d, fill], i) => <path key={i} className="sp-fold" d={d} fill={fill} style={{ animationDelay: `${1620 + i * 75}ms` }} />)}
+            <path className="sp-line faint" pathLength={1} d={SPIRAL} />
+            <path className="sp-line bright" pathLength={1} d={SPIRAL} />
+          </g>
+        </svg>
+        <span className="splash-word">Memora</span>
+      </div>
+    </div>
+  )
 }
 
 /** A quiet landscape for "all caught up": hills, a drifting cloud, and the sun by day or the moon and stars at night. */
