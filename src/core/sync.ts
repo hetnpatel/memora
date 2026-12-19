@@ -1,9 +1,10 @@
+import { SUPABASE_KEY, SUPABASE_URL } from '../config'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { db, kvGet, kvSet, type RevRow } from './db'
 import { rebuildStates } from './scheduler'
 
-const URL_ = import.meta.env.VITE_SUPABASE_URL as string | undefined
-const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
+const URL_: string | undefined = SUPABASE_URL
+const KEY: string | undefined = SUPABASE_KEY
 let client: Promise<SupabaseClient> | undefined
 /** Loads the Supabase library only when sync is actually used. */
 export function getClient(): Promise<SupabaseClient> | undefined {

@@ -54,3 +54,10 @@ create policy "own profile" on public.profiles for all
 create policy "mutual buddies can read" on public.profiles for select using (public.is_mutual_buddy(user_id));
 create policy "own buddy list" on public.buddies for all
   using ((select auth.uid()) = user_id) with check ((select auth.uid()) = user_id);
+
+-- Only signed-in people may call the helper functions.
+revoke execute on function public.is_mutual_buddy(uuid) from public, anon;
+revoke execute on function public.add_buddy(text) from public, anon;
+grant execute on function public.is_mutual_buddy(uuid) to authenticated;
+grant execute on function public.add_buddy(text) to authenticated;
+create index if not exists buddies_buddy on public.buddies (buddy_id);
