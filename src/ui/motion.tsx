@@ -24,15 +24,15 @@ export function Splash() {
 }
 
 /** Focus timer as a ring with a glowing tip; pulses in the last minute. */
-export function TimerRing({ progress, label, urgent }: { progress: number; label: string; urgent: boolean }) {
+export function TimerRing({ progress, label, urgent, tint = 'var(--accent)' }: { progress: number; label: string; urgent: boolean; tint?: string }) {
   const r = 15, c = 2 * Math.PI * r, p = Math.min(1, Math.max(0, progress))
   const a = -Math.PI / 2 + p * 2 * Math.PI
   return (
     <span className={`pill glass timer${urgent ? ' pulse' : ''}`} style={{ padding: '6px 14px 6px 6px', gap: 8 }}>
       <svg width="36" height="36" viewBox="0 0 36 36" aria-hidden="true">
         <circle cx="18" cy="18" r={r} fill="none" stroke="var(--line)" strokeWidth="3.5" />
-        <circle cx="18" cy="18" r={r} fill="none" stroke="var(--accent)" strokeWidth="3.5" strokeLinecap="round" strokeDasharray={`${c * p} ${c}`} transform="rotate(-90 18 18)" />
-        <circle cx={18 + r * Math.cos(a)} cy={18 + r * Math.sin(a)} r="3.2" fill="var(--accent)" className="tip" />
+        <circle cx="18" cy="18" r={r} fill="none" stroke={tint} strokeWidth="3.5" strokeLinecap="round" strokeDasharray={`${c * p} ${c}`} transform="rotate(-90 18 18)" />
+        <circle cx={18 + r * Math.cos(a)} cy={18 + r * Math.sin(a)} r="3.2" fill={tint} className="tip" />
       </svg>
       <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 500 }}>{label}</span>
     </span>

@@ -33,10 +33,12 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
       </header>
       <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <button className="btn btn-soft" style={{ background: 'var(--soft)' }} onClick={() => go('/import')}>Import a deck</button>
-        <label className="row" style={{ justifyContent: 'space-between' }}>
-          <span>Dark mode</span>
-          <input type="checkbox" checked={s.theme === 'dark'} onChange={(e) => update({ theme: e.target.checked ? 'dark' : 'light' })} />
-        </label>
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <span id="theme-l">Appearance</span>
+          <span className="seg" role="radiogroup" aria-labelledby="theme-l">
+            {([['system', 'Auto'], ['light', 'Light'], ['dark', 'Dark']] as const).map(([v, l]) => <button key={v} role="radio" aria-checked={s.theme === v} onClick={() => update({ theme: v })}>{l}</button>)}
+          </span>
+        </div>
         <fieldset style={{ border: 0, padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <legend style={{ padding: 0, marginBottom: 8 }}>Color palette</legend>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 8 }}>
@@ -48,6 +50,7 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
             ))}
           </div>
         </fieldset>
+        <Stepper label="Daily goal (min)" value={s.goalMin} min={10} max={300} step={5} set={(n) => update({ goalMin: n })} />
         {num('Focus block (min)', s.focusMin, 5, 90, (n) => update({ focusMin: n }))}
         {num('Break (min)', s.breakMin, 1, 30, (n) => update({ breakMin: n }))}
         {num('New cards per day', s.newPerDay, 0, 500, (n) => update({ newPerDay: n }))}

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { loadCard, type CardView } from '../core/cardview'
+import { scaleFor, setScale } from '../core/textscale'
 import type { CardRow, Rating } from '../core/db'
 import { usePomodoro } from '../core/pomodoro'
 import { buildQueue, grade, previewIntervals, undoRev } from '../core/scheduler'
@@ -62,11 +63,23 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
     const c = queue?.[0]
     if (!c) { setCard(undefined); return }
     let live = true
-    loadCard(c, { reverse: settings.reverse }).then((v) => { if (live) { setCard(v); shownAt.current = Date.now() } })
+    applyScale(c.deck)
+    const get = (r: CardRow) => { let p = ahead.current.get(r.key); if (!p) { p = loadCard(r, { reverse: settings.reverse }); ahead.current.set(r.key, p) } return p }
+    get(c).then((v) => {
+      if (!live) return
+      setCard(v); shownAt.current = Date.now()
+      // Get the next card ready now so it appears the moment you grade this one.
+      for (const k of ahead.current.keys()) if (k !== c.key && k !== queue?.[1]?.key) ahead.current.delete(k)
+      if (queue?.[1]) get(queue[1]).catch(() => ahead.current.delete(queue[1].key))
+    }).catch(() => ahead.current.delete(c.key))
     previewIntervals(c.key).then((p) => live && setIntervals(p))
     return () => { live = false }
   }, [queue])
 
+  const ahead = useRef(new Map<string, Promise<CardView>>())
+  const [scale, setScaleState] = useState(1)
+  const applyScale = (deck: string) => { const v = scaleFor(deck); setScaleState(v); document.documentElement.style.setProperty('--card-scale', String(v)); dispatchEvent(new Event('memora:cardscale')) }
+  const cycleScale = () => { const c = queue?.[0]; if (!c) return; const order = [1, 0.85, 0.7, 1.15], v = order[(order.indexOf(scale) + 1) % order.length]; setScale(c.deck, v); applyScale(c.deck) }
   const [lastGrade, setLastGrade] = useState<Rating>()
   const onGrade = useCallback(async (r: Rating) => {
     const c = queue?.[0]
@@ -129,9 +142,12 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
       {pomo.phase !== 'focus' && <p className="pill" role="status" style={{ alignSelf: 'center', margin: 0, background: 'var(--accent-soft)', color: 'var(--on-soft)', fontSize: 14 }}>{overtime ? `Finishing the last ${left}` : 'Time’s up. Finish this card, then take your break.'}</p>}
       <header className="row" style={{ justifyContent: 'space-between' }}>
         <button className="pill glass" aria-label="End session" onClick={() => go('/')}><IX /></button>
-        <TimerRing progress={progress} label={timer} urgent={pomo.phase === 'focus' && pomo.remainingMs < 60_000} />
+        <TimerRing progress={progress} label={timer} urgent={pomo.phase === 'focus' && pomo.remainingMs < 60_000} tint={blockTint(ratings)} />
         <span className="pill glass" style={{ whiteSpace: 'nowrap' }}>{q.get('label') ? `${q.get('label')} · ` : ''}{queue?.length ?? '–'} left</span>
-        <button className="pill glass" aria-label="Undo last grade" onClick={onUndo}><IUndo /></button>
+        <span className="row" style={{ gap: 6, flex: 'none' }}>
+          <button className="pill glass" aria-label={`Text size for this deck: ${Math.round(scale * 100)}%`} title="Text size for this deck" onClick={cycleScale} style={{ fontWeight: 600, padding: '8px 11px' }}>Aa{scale !== 1 && <span style={{ fontSize: 12, fontWeight: 400, marginLeft: 4 }}>{Math.round(scale * 100)}%</span>}</button>
+          <button className="pill glass" aria-label="Undo last grade" onClick={onUndo} style={{ padding: '8px 11px' }}><IUndo /></button>
+        </span>
       </header>
       <div className="grade-bar" data-grade={lastGrade ?? ''} style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0,1fr))', gap: 6 }} aria-hidden="true">
         {Array.from({ length: 6 }, (_, i) => {
@@ -152,4 +168,11 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
       ) : <p className="muted">Loading…</p>}
     </main>
   )
+}
+
+/** Timer color from this block's grades: red when it's rough, amber when shaky, green when solid, blue when easy. */
+function blockTint(r: number[]) {
+  if (!r.length) return 'var(--accent)'
+  const m = r.reduce((a, b) => a + b, 0) / r.length
+  return m < 1.8 ? '#E5484D' : m < 2.6 ? '#F59E0B' : m < 3.5 ? '#30A46C' : '#3E8EF7'
 }

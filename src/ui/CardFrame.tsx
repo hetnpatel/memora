@@ -43,7 +43,8 @@ ${fit ? '<style>html,body{height:100%}body{display:flex;align-items:center;justi
     const refit = () => {
       const d = f.contentDocument, box = d?.querySelector('.fit') as HTMLElement | null
       if (!d || !box || !f.clientHeight) return
-      let lo = 16, hi = maxFit()
+      const k = Number(getComputedStyle(document.documentElement).getPropertyValue('--card-scale')) || 1
+      let lo = Math.round(12 * Math.min(1, k)), hi = Math.max(lo + 2, Math.round(maxFit() * k))
       const fits = (px: number) => { d.documentElement.style.setProperty('--fs', px + 'px'); return box.scrollHeight <= f.clientHeight && box.scrollWidth <= f.clientWidth + 1 }
       while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (fits(mid)) lo = mid; else hi = mid }
       d.documentElement.style.setProperty('--fs', lo + 'px')
@@ -52,6 +53,7 @@ ${fit ? '<style>html,body{height:100%}body{display:flex;align-items:center;justi
       if (fit) {
         refit()
         ro = new ResizeObserver(refit); ro.observe(f)
+        addEventListener('memora:cardscale', refit)
         f.contentDocument?.querySelectorAll('img').forEach((im) => im.addEventListener('load', refit))
         return
       }
@@ -60,7 +62,7 @@ ${fit ? '<style>html,body{height:100%}body{display:flex;align-items:center;justi
       if (body) { ro = new ResizeObserver(measure); ro.observe(body) }
     }
     f.addEventListener('load', onLoad)
-    return () => { f.removeEventListener('load', onLoad); ro?.disconnect() }
+    return () => { f.removeEventListener('load', onLoad); ro?.disconnect(); removeEventListener('memora:cardscale', refit) }
   }, [doc, fit])
 
   return <iframe ref={ref} title="Card" sandbox="allow-same-origin" srcDoc={doc} style={{ width: '100%', height: fit ? '100%' : h, border: 0, display: 'block', pointerEvents: 'none', background: 'transparent', colorScheme: dark ? 'dark' : 'light' }} />

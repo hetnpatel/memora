@@ -1,15 +1,18 @@
 export type Ambient = 'off' | 'brown' | 'rain' | 'lofi'
 
 let ctx: AudioContext | undefined
-let src: AudioBufferSourceNode | undefined
-let gain: GainNode | undefined
-const cache = new Map<Ambient, AudioBuffer>()
+let master: GainNode | undefined
+let live: AudioBufferSourceNode[] = []
+let timer: ReturnType<typeof setTimeout> | undefined
+const cache = new Map<Ambient, AudioBuffer[]>()
 
 /** Generates 8 seconds of looping noise: brown (deep, steady) or rain (brighter, with soft drops). */
 /** 16 s lo-fi loop: soft muffled rain, a warm slow chord pad (Fmaj7 → Em7 → Dm7 → Cmaj7) and a little vinyl crackle. */
 function lofi(c: AudioContext): AudioBuffer {
   const sr = c.sampleRate, len = sr * 16, b = c.createBuffer(2, len, sr)
-  const chords = [[174.6, 220, 261.6, 329.6], [164.8, 196, 246.9, 293.7], [146.8, 174.6, 220, 261.6], [130.8, 164.8, 196, 246.9]]
+  const F = [174.6, 220, 261.6, 329.6], E = [164.8, 196, 246.9, 293.7], D = [146.8, 174.6, 220, 261.6], C = [130.8, 164.8, 196, 246.9], A = [110, 164.8, 196, 261.6]
+  const progs = [[F, E, D, C], [D, E, F, C], [F, A, D, E], [C, A, F, E]]
+  const chords = progs[Math.floor(Math.random() * progs.length)]
   for (let ch = 0; ch < 2; ch++) {
     const d = b.getChannelData(ch)
     let lp = 0, lp2 = 0, crack = 0
@@ -34,10 +37,8 @@ function lofi(c: AudioContext): AudioBuffer {
   return b
 }
 
-function buffer(c: AudioContext, kind: Ambient): AudioBuffer {
-  const hit = cache.get(kind)
-  if (hit) return hit
-  if (kind === 'lofi') { const l = lofi(c); cache.set(kind, l); return l }
+function make(c: AudioContext, kind: Ambient): AudioBuffer {
+  if (kind === 'lofi') return lofi(c)
   const len = c.sampleRate * 8, b = c.createBuffer(2, len, c.sampleRate)
   for (let ch = 0; ch < 2; ch++) {
     const d = b.getChannelData(ch)
@@ -56,8 +57,35 @@ function buffer(c: AudioContext, kind: Ambient): AudioBuffer {
     const fade = c.sampleRate * 0.05 // soften the loop seam
     for (let i = 0; i < fade; i++) { d[i] *= i / fade; d[len - 1 - i] *= i / fade }
   }
-  cache.set(kind, b)
   return b
+}
+
+/** A few takes of each sound; the first is made now, the rest in the background. */
+function take(c: AudioContext, kind: Ambient): AudioBuffer {
+  let v = cache.get(kind)
+  if (!v) { v = [make(c, kind)]; cache.set(kind, v) }
+  if (v.length < 3) { const list = v; setTimeout(() => { if (list.length < 3) list.push(make(c, kind)) }, 400) }
+  return v[Math.floor(Math.random() * v.length)]
+}
+
+/**
+ * Plays the sound as overlapping takes instead of one fixed loop: each pass picks a take, starts at a random point,
+ * shifts speed and level slightly, and crossfades into the next, so it never repeats exactly.
+ */
+function schedule(kind: Ambient, at: number) {
+  if (!ctx || !master) return
+  const c = ctx, b = take(c, kind), s = c.createBufferSource(), g = c.createGain()
+  s.buffer = b
+  s.playbackRate.value = kind === 'lofi' ? 0.99 + Math.random() * 0.02 : 0.96 + Math.random() * 0.08
+  const off = Math.random() * b.duration * 0.35, dur = (b.duration - off) / s.playbackRate.value
+  const X = 2, lvl = 0.8 + Math.random() * 0.35
+  g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(lvl, at + X)
+  g.gain.setValueAtTime(lvl, at + dur - X); g.gain.linearRampToValueAtTime(0, at + dur)
+  s.connect(g).connect(master)
+  s.start(at, off); s.stop(at + dur + 0.05)
+  live.push(s); s.onended = () => { live = live.filter((x) => x !== s) }
+  const next = at + dur - X
+  timer = setTimeout(() => schedule(kind, next), Math.max(0, (next - c.currentTime - 1) * 1000))
 }
 
 export function playAmbient(kind: Ambient) {
@@ -65,22 +93,20 @@ export function playAmbient(kind: Ambient) {
   if (kind === 'off' || typeof AudioContext === 'undefined') return
   ctx ??= new AudioContext()
   ctx.resume().catch(() => undefined)
-  src = ctx.createBufferSource()
-  src.buffer = buffer(ctx, kind)
-  src.loop = true
-  gain = ctx.createGain()
-  gain.gain.setValueAtTime(0, ctx.currentTime)
-  gain.gain.linearRampToValueAtTime(kind === 'rain' ? 0.4 : kind === 'lofi' ? 0.55 : 0.5, ctx.currentTime + 2.5)
-  src.connect(gain).connect(ctx.destination)
-  src.start()
+  master = ctx.createGain()
+  master.gain.setValueAtTime(0, ctx.currentTime)
+  master.gain.linearRampToValueAtTime(kind === 'rain' ? 0.4 : kind === 'lofi' ? 0.55 : 0.5, ctx.currentTime + 2.5)
+  master.connect(ctx.destination)
+  schedule(kind, ctx.currentTime + 0.05)
 }
 
 export function stopAmbient() {
-  if (!src || !gain || !ctx) return
-  const s = src
-  gain.gain.cancelScheduledValues(ctx.currentTime)
-  gain.gain.setValueAtTime(gain.gain.value, ctx.currentTime)
-  gain.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.6)
-  setTimeout(() => { try { s.stop() } catch { /* already stopped */ } }, 700)
-  src = undefined
+  clearTimeout(timer); timer = undefined
+  if (!master || !ctx) return
+  const m = master, srcs = live
+  m.gain.cancelScheduledValues(ctx.currentTime)
+  m.gain.setValueAtTime(m.gain.value, ctx.currentTime)
+  m.gain.linearRampToValueAtTime(0, ctx.currentTime + 0.6)
+  setTimeout(() => { srcs.forEach((x) => { try { x.stop() } catch { /* already stopped */ } }); m.disconnect() }, 700)
+  live = []; master = undefined
 }

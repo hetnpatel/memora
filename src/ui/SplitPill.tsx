@@ -57,34 +57,66 @@ export default function SplitPill({ settings, onStart }: { settings: Settings; o
     ],
   }
 
-  // Liquid-glass highlight that follows the pointer (mouse hover or a finger sliding across) between buttons.
+  // Liquid-glass highlight: follows the pointer (mouse hover or a finger sliding) on a spring, stretching with speed,
+  // shimmering as it travels, and morphing the icon it carries from the last button's into the next one's.
   const pill = useRef<HTMLDivElement>(null), glider = useRef<HTMLSpanElement>(null), downEl = useRef<HTMLElement | null>(null)
   const hot = useRef<HTMLElement | null>(null)
+  const sp = useRef({ x: 0, y: 0, w: 0, h: 0, vx: 0, vw: 0, tx: 0, ty: 0, tw: 0, th: 0, x0: 0, raf: 0, shown: false })
   const itemAt = (x: number, y: number) => (document.elementFromPoint(x, y) as HTMLElement | null)?.closest<HTMLElement>('[data-glide]') ?? null
+  const icons = () => Array.from(glider.current?.querySelectorAll<HTMLElement>('.glide-ico') ?? [])
+  const frame = () => {
+    const s = sp.current, g = glider.current
+    if (!g) return
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { s.x = s.tx; s.w = s.tw; s.vx = s.vw = 0 }
+    else { s.vx = (s.vx + (s.tx - s.x) * 0.085) * 0.78; s.x += s.vx; s.vw = (s.vw + (s.tw - s.w) * 0.085) * 0.78; s.w += s.vw }
+    s.y += (s.ty - s.y) * 0.25; s.h += (s.th - s.h) * 0.25
+    const spd = Math.min(1, Math.abs(s.vx) / 18)
+    const span = Math.abs(s.tx - s.x0), p = span < 1 ? 1 : Math.min(1, Math.max(0, 1 - Math.abs(s.tx - s.x) / span))
+    const e = p * p * (3 - 2 * p) // smoothstep so the morph eases in and out
+    g.style.transform = `translate3d(${s.x}px, ${s.y}px, 0) scale(${1 + spd * 0.08}, ${1 - spd * 0.06})`
+    g.style.width = `${s.w}px`; g.style.height = `${s.h}px`
+    g.style.setProperty('--spd', spd.toFixed(3)); g.style.setProperty('--sh', (e * 100).toFixed(1))
+    const [ia, ib] = icons()
+    if (ia && ib) {
+      ia.style.opacity = String(1 - e); ia.style.transform = `translate3d(-50%, ${-2 - 4 * e}px, 0) scale(${1.14 - 0.5 * e}) rotate(${-14 * e}deg)`; ia.style.filter = `blur(${2.5 * e}px)`
+      ib.style.opacity = String(e); ib.style.transform = `translate3d(-50%, ${-2 + 4 * (1 - e)}px, 0) scale(${0.64 + 0.5 * e}) rotate(${14 * (1 - e)}deg)`; ib.style.filter = `blur(${2.5 * (1 - e)}px)`
+    }
+    const done = Math.abs(s.tx - s.x) < 0.2 && Math.abs(s.vx) < 0.03 && Math.abs(s.tw - s.w) < 0.2 && Math.abs(s.vw) < 0.03 && Math.abs(s.th - s.h) < 0.2
+    s.raf = done ? 0 : requestAnimationFrame(frame)
+  }
   const moveTo = (el: HTMLElement | null) => {
-    const p = pill.current, g = glider.current
+    const p = pill.current, g = glider.current, s = sp.current
     if (!p || !g || !el || !p.contains(el)) return
-    const a = p.getBoundingClientRect(), b = el.getBoundingClientRect()
-    const first = g.style.opacity !== '1'
-    if (first) g.style.transition = 'none'
-    g.style.transform = `translate(${b.left - a.left}px, ${b.top - a.top}px)`
-    g.style.width = `${b.width}px`; g.style.height = `${b.height}px`; g.style.opacity = '1'
-    if (first) { void g.offsetWidth; g.style.transition = '' }
+    const a = p.getBoundingClientRect(), r = el.getBoundingClientRect()
+    s.tx = r.left - a.left; s.ty = r.top - a.top; s.tw = r.width; s.th = r.height
+    if (!s.shown) { s.x = s.tx; s.y = s.ty; s.w = s.tw; s.h = s.th; s.vx = s.vw = 0; s.shown = true; g.style.opacity = '1' }
     if (hot.current !== el) {
+      const [ia, ib] = icons()
+      ia.innerHTML = hot.current ? ib.innerHTML : ''; ia.style.top = ib.style.top
+      const ico = el.classList.contains('split-item') ? el.querySelector<HTMLElement | SVGElement>(':scope > svg, :scope > strong') : null
+      ib.innerHTML = ico ? ico.outerHTML : ''
+      if (ico) ib.style.top = `${ico.getBoundingClientRect().top - r.top}px`
       hot.current?.classList.remove('hot'); el.classList.add('hot'); hot.current = el
-      if (!first) { g.classList.remove('wobble'); void g.offsetWidth; g.classList.add('wobble') }
+      s.x0 = s.x
     }
     p.classList.add('gliding')
+    if (!s.raf) s.raf = requestAnimationFrame(frame)
   }
-  const hide = () => { if (glider.current) glider.current.style.opacity = '0'; hot.current?.classList.remove('hot'); hot.current = null; pill.current?.classList.remove('gliding') }
+  const hide = () => {
+    const s = sp.current
+    s.shown = false
+    if (glider.current) glider.current.style.opacity = '0'
+    hot.current?.classList.remove('hot'); hot.current = null; pill.current?.classList.remove('gliding')
+  }
   const glide = (e: React.PointerEvent) => { if (e.pointerType !== 'mouse' && e.buttons === 0 && e.type === 'pointermove') return; moveTo(itemAt(e.clientX, e.clientY)) }
   // A finger dragged from one button and lifted on another picks the one under it.
   const release = (e: React.PointerEvent) => {
     const el = itemAt(e.clientX, e.clientY)
-    if (e.pointerType !== 'mouse') setTimeout(hide, 250)
+    if (e.pointerType !== 'mouse') setTimeout(hide, 260)
     if (el && downEl.current && el !== downEl.current) el.click()
     downEl.current = null
   }
+  useEffect(() => () => cancelAnimationFrame(sp.current.raf), [])
   useEffect(() => { hide() }, [view])
 
   return (
@@ -92,7 +124,7 @@ export default function SplitPill({ settings, onStart }: { settings: Settings; o
       {open && <div className="more-scrim" style={{ zIndex: 20 }} onClick={() => setView('closed')} aria-hidden="true" />}
       <div ref={pill} className={`split-pill${open ? ' open' : ''}`} role={open ? 'toolbar' : undefined} aria-label={open ? 'More actions' : undefined}
         onPointerMove={glide} onPointerDown={(e) => { downEl.current = itemAt(e.clientX, e.clientY); glide(e) }} onPointerUp={release} onPointerLeave={(e) => e.pointerType === 'mouse' && hide()} onFocus={(e) => moveTo(e.target as HTMLElement)} onBlur={hide}>
-        <span ref={glider} className="split-glider" aria-hidden="true" />
+        <span ref={glider} className="split-glider" aria-hidden="true"><span className="glide-ico" /><span className="glide-ico" /></span>
         {!open ? (
           <button data-glide className="split-main" onClick={onStart}>Start {settings.focusMin}-min focus block</button>
         ) : (

@@ -31,3 +31,11 @@ export async function todayStats(newPerDay: number, now = new Date(), o: StatsOp
 
 export const newDoneToday = (now = new Date()) => kvGet(`new:${dayKey(now)}`, 0)
 export const bumpNewToday = async (now = new Date()) => kvSet(`new:${dayKey(now)}`, (await newDoneToday(now)) + 1)
+
+/** Minutes actually spent studying today (each card's time, capped at 2 minutes as when it was recorded). */
+export async function minutesToday(now = new Date()): Promise<number> {
+  const start = new Date(now); start.setHours(0, 0, 0, 0)
+  let ms = 0
+  await db.revlog.where('ts').aboveOrEqual(start.getTime()).each((r) => { ms += r.ms ?? 0 })
+  return Math.round(ms / 60_000)
+}

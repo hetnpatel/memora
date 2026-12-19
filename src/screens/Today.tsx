@@ -1,6 +1,6 @@
 import type React from 'react'
 import { useEffect, useState } from 'react'
-import { todayStats } from '../core/stats'
+import { minutesToday, todayStats } from '../core/stats'
 import { avgSeconds, cramKeys, pace, plan } from '../core/insights'
 import { db } from '../core/db'
 import { startDrill } from '../drill'
@@ -22,6 +22,8 @@ export default function Today({ settings }: { settings: Settings; update?: (p: P
       setS({ ...t, ...plan({ due: t.due, newLeft: t.newLeft, ...a, focusMin: settings.focusMin }), newRemaining }))
       .then(() => undefined)
   }, [settings.newPerDay, settings.focusMin, settings.deck, settings.reviewLimit])
+  const [goalDone, setGoalDone] = useState(0)
+  useEffect(() => { minutesToday().then(setGoalDone) }, [])
   const [milestone, setMilestone] = useState<number>()
   const [prev, setPrev] = useState<{ streak: number; ripple: boolean; blocksDone: number }>()
   useEffect(() => {
@@ -82,7 +84,10 @@ export default function Today({ settings }: { settings: Settings; update?: (p: P
             <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12, padding: 20 }}>
               <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
                 <span style={{ fontWeight: 500, fontSize: 17 }}>Today's plan</span>
-                <span className="muted">{s.due + s.newLeft ? `~${s.minutes} min` : 'All caught up'}</span>
+                <span className="row" style={{ gap: 10, alignItems: 'center' }}>
+                  <span className="muted">{s.due + s.newLeft ? `~${s.minutes} min left` : 'All caught up'}</span>
+                  <GoalRing done={goalDone} goal={settings.goalMin} />
+                </span>
               </div>
               {s.due + s.newLeft > 0 && (
                 <div aria-hidden="true" style={{ display: 'flex', gap: 6 }}>
@@ -107,5 +112,19 @@ export default function Today({ settings }: { settings: Settings; update?: (p: P
       )}
       {milestone && <Milestone days={milestone} onClose={() => { kvSet(`milestone:${milestone}`, true); setMilestone(undefined) }} />}
     </main>
+  )
+}
+
+/** Daily goal: minutes studied today against your goal. Fills and turns green when you reach it. */
+function GoalRing({ done, goal }: { done: number; goal: number }) {
+  const r = 19, c = 2 * Math.PI * r, p = Math.min(1, goal ? done / goal : 0), hit = p >= 1
+  return (
+    <span className="goal-ring" role="img" aria-label={`${done} of ${goal} minutes studied today`} style={{ position: 'relative', width: 46, height: 46, display: 'inline-grid', placeItems: 'center' }}>
+      <svg width="46" height="46" viewBox="0 0 46 46" aria-hidden="true" style={{ position: 'absolute', inset: 0 }}>
+        <circle cx="23" cy="23" r={r} fill="none" stroke="var(--soft)" strokeWidth="4.5" />
+        <circle cx="23" cy="23" r={r} fill="none" stroke={hit ? '#30A46C' : 'var(--accent)'} strokeWidth="4.5" strokeLinecap="round" strokeDasharray={`${c * p} ${c}`} transform="rotate(-90 23 23)" />
+      </svg>
+      <span style={{ fontSize: 11, fontWeight: 600, lineHeight: 1, textAlign: 'center' }}>{hit ? '✓' : done}<br /><span className="muted" style={{ fontWeight: 400, fontSize: 9 }}>{hit ? '' : `/${goal}`}</span></span>
+    </span>
   )
 }
