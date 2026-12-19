@@ -491,3 +491,11 @@ h1, h2, .lh-headline { letter-spacing: -.03em; }
 }
 @media (min-width: 1200px) { :root { --side-w: 248px; } .side-nav { padding-top: 16px; } }
 @media (min-width: 700px) and (prefers-reduced-motion: reduce) { .with-nav, .side-nav, [data-menu='open'] .side-nav, .menu-toggle { transition: none; } }
+
+/* Phone: frosted glass continues from the tab bar to the bottom edge, so nothing shows through below it */
+@media (max-width: 699px) {
+  .bottom-nav::before { content: ''; position: absolute; left: 0; right: 0; top: -22px; bottom: 0; z-index: -1; pointer-events: none;
+    -webkit-backdrop-filter: blur(18px) saturate(170%); backdrop-filter: blur(18px) saturate(170%);
+    background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 0%, transparent), color-mix(in srgb, var(--bg) 78%, transparent) 42%, color-mix(in srgb, var(--bg) 92%, transparent));
+    -webkit-mask-image: linear-gradient(to bottom, transparent, #000 34%); mask-image: linear-gradient(to bottom, transparent, #000 34%); }
+}
