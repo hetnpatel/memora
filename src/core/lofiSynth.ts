@@ -41,7 +41,8 @@ export function* renderLofi(style: LofiStyle, sr: number, bars = 8, seed = Math.
   const swing = (b: number) => { const whole = Math.floor(b), frac = b - whole; return whole + (frac >= 0.5 ? 0.5 + (frac - 0.5) * 0.8 + 0.08 : frac * 1.16) } // ~58% swing on 8ths
 
   // Electric piano: two-operator FM with a short bright attack that mellows, gentle tremolo.
-  const ep = (t0: number, midi: number, dur: number, vel: number, pan: number) => {
+  const jobs: (() => void)[] = []
+  const epNow = (t0: number, midi: number, dur: number, vel: number, pan: number) => {
     const f = mtof(midi), n = Math.min(len, Math.floor((t0 + dur + 1.2) * sr)), s0 = Math.floor(t0 * sr)
     for (let i = Math.max(0, s0); i < n; i++) {
       const t = (i - s0) / sr
@@ -52,7 +53,7 @@ export function* renderLofi(style: LofiStyle, sr: number, bars = 8, seed = Math.
       chordBus[i] += v * (1 - pan) * 0.5; L[i] += v * (1 - pan) * 0.18; Rt[i] += v * (1 + pan) * 0.18
     }
   }
-  const bass = (t0: number, midi: number, dur: number, vel: number) => {
+  const bassNow = (t0: number, midi: number, dur: number, vel: number) => {
     const f = mtof(midi), s0 = Math.floor(t0 * sr), n = Math.min(len, Math.floor((t0 + dur + 0.3) * sr))
     let ph = 0
     for (let i = Math.max(0, s0); i < n; i++) {
@@ -65,22 +66,27 @@ export function* renderLofi(style: LofiStyle, sr: number, bars = 8, seed = Math.
   }
   let lp = 0
   const noise = () => R() * 2 - 1
-  const kick = (t0: number, vel: number) => {
+  const kickNow = (t0: number, vel: number) => {
     const s0 = Math.floor(t0 * sr); let ph = 0
     for (let i = s0; i < Math.min(len, s0 + sr * 0.45); i++) { const t = (i - s0) / sr; ph += 2 * Math.PI * (48 + 75 * Math.exp(-t / 0.035)) / sr; drumBus[i] += Math.sin(ph) * Math.exp(-t / 0.22) * vel * 0.55 }
   }
-  const snare = (t0: number, vel: number, brush = false) => {
+  const snareNow = (t0: number, vel: number, brush = false) => {
     const s0 = Math.floor(t0 * sr), d = brush ? 0.22 : 0.16
     for (let i = s0; i < Math.min(len, s0 + sr * (d * 4)); i++) {
       const t = (i - s0) / sr, w = noise(); lp = 0.55 * lp + 0.45 * w
       drumBus[i] += ((w - lp) * 0.6 + lp * 0.4) * Math.exp(-t / d) * vel * (brush ? 0.12 : 0.22) + (brush ? 0 : Math.sin(2 * Math.PI * 190 * t) * Math.exp(-t / 0.05) * vel * 0.14)
     }
   }
-  const hat = (t0: number, vel: number, open = false) => {
+  const hatNow = (t0: number, vel: number, open = false) => {
     const s0 = Math.floor(t0 * sr), d = open ? 0.18 : 0.035; let p = 0
     for (let i = s0; i < Math.min(len, s0 + sr * d * 5); i++) { const t = (i - s0) / sr, w = noise(); const hp = w - p; p = w; drumBus[i] += hp * Math.exp(-t / d) * vel * 0.06 }
   }
 
+  const ep = (...a: Parameters<typeof epNow>) => { jobs.push(() => epNow(...a)) }
+  const bass = (...a: Parameters<typeof bassNow>) => { jobs.push(() => bassNow(...a)) }
+  const kick = (...a: Parameters<typeof kickNow>) => { jobs.push(() => kickNow(...a)) }
+  const snare = (...a: Parameters<typeof snareNow>) => { jobs.push(() => snareNow(...a)) }
+  const hat = (...a: Parameters<typeof hatNow>) => { jobs.push(() => hatNow(...a)) }
   for (let b = 0; b < bars; b++) {
     const [root, voicing] = prog[b % prog.length], t = b * bar
     if (style === 'keys') {
@@ -105,12 +111,12 @@ export function* renderLofi(style: LofiStyle, sr: number, bars = 8, seed = Math.
         for (let e = 0; e < 8; e++) hat(t + swing(e / 2) * beat, e % 2 ? 0.45 + R() * 0.15 : 0.8)
       }
     }
-    yield
   }
+  for (const job of jobs) { job(); yield }
 
   // Room: two short feedback delays on the chords, spread across the stereo field
   const d1 = Math.floor(0.043 * sr), d2 = Math.floor(0.067 * sr), tail = new Float32Array(len)
-  for (let i = 0; i < len; i++) { tail[i] = chordBus[i] + (i >= d1 ? tail[i - d1] * 0.42 : 0) + (i >= d2 ? tail[i - d2] * 0.3 : 0); if ((i & 65535) === 0) yield }
+  for (let i = 0; i < len; i++) { tail[i] = chordBus[i] + (i >= d1 ? tail[i - d1] * 0.42 : 0) + (i >= d2 ? tail[i - d2] * 0.3 : 0); if ((i & 8191) === 0) yield }
   // Texture: vinyl crackle and hiss for all; soft rain for keys
   let crack = 0, rain1 = 0, rain2 = 0, dl = 0, dr = 0, lpL = 0, lpR = 0
   const cut = style === 'keys' ? 0.42 : 0.55 // gentle low-pass for warmth
@@ -128,7 +134,7 @@ export function* renderLofi(style: LofiStyle, sr: number, bars = 8, seed = Math.
     l = Math.tanh(lpL * 1.3) / 1.3; r = Math.tanh(lpR * 1.3) / 1.3
     L[i] = l; Rt[i] = r
     peak = Math.max(peak, Math.abs(l), Math.abs(r))
-    if ((i & 65535) === 0) yield
+    if ((i & 8191) === 0) yield
   }
   // Level to about -4 dBFS, short fades so takes crossfade cleanly
   const g = 0.63 / Math.max(peak, 1e-6), fade = Math.floor(sr * 0.08)
