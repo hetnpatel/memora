@@ -5,7 +5,8 @@ import { scaleFor, setScale } from '../core/textscale'
 import { interleave } from '../core/scheduler'
 import { topicOf } from '../core/insights'
 import { Roll, SkeletonCard } from '../ui/motion'
-import { Timer } from 'lucide-react'
+import { BookOpen, FastForward, Flag, Focus, Shuffle, Timer } from 'lucide-react'
+import SoundButton from '../ui/SoundButton'
 import type { Why } from '../core/db'
 import { LeechSheet, RelatedSheet } from './ReviewSheets'
 import type { CardRow, Rating } from '../core/db'
@@ -57,6 +58,7 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
   useEffect(() => { if (pomo.phase === 'focus') playAmbient(settings.ambient); else stopAmbient(); return () => stopAmbient() }, [pomo.phase, settings.ambient])
   // Adaptive blocks: suggest an early break when accuracy dips late in a block.
   const [ratings, setRatings] = useState<number[]>([])
+  const [flags, setFlags] = useState<Record<string, boolean>>({})
   const [dismissed, setDismissed] = useState(false)
 
   const refill = useCallback(async () => {
@@ -93,8 +95,12 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
     if (!why) return
     // sit over the top edge of the card, whatever the screen size
     const place = () => { const r = document.querySelector('main.study section.card')?.getBoundingClientRect(); setWhyAt(r ? { top: r.top + 10, left: r.left + 10, width: r.width - 20 } : undefined) }
-    place(); addEventListener('resize', place); return () => removeEventListener('resize', place)
-  }, [why])
+    place(); addEventListener('resize', place)
+    const cardEl = document.querySelector('main.study section.card'), ro = cardEl ? new ResizeObserver(place) : undefined
+    if (cardEl) ro!.observe(cardEl)
+    const raf = requestAnimationFrame(place)
+    return () => { removeEventListener('resize', place); ro?.disconnect(); cancelAnimationFrame(raf) }
+  }, [why, settings.studyFocus])
   const [leech, setLeech] = useState<CardRow>()
   const [related, setRelated] = useState(false)
   useEffect(() => { if (!why) return; const t = setTimeout(() => setWhy(undefined), 9000); return () => clearTimeout(t) }, [why])
@@ -157,9 +163,15 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
     return <BreakRecap ambient={settings.ambient} setAmbient={(a) => update({ ambient: a })} pomo={pomo} short={min < settings.focusMin} timer={timer} left={left <= 5 ? left : 0} onFinish={() => setOvertime(true)} onNext={() => pomo.dispatch({ type: pomo.phase === 'break' ? 'skip' : 'start', now: Date.now() })} />
   }
 
+  const cur = queue?.[0]
+  const deckName = cur ? cur.deck.split('::')[0] : ''
+  const topic = cur ? (topicOf(cur.tags) === 'Untagged' ? '' : topicOf(cur.tags)) : ''
+  const acc = ratings.length ? Math.round((100 * ratings.filter((x) => x > 1).length) / ratings.length) : undefined
+  const flagged = cur ? (flags[cur.key] ?? !!cur.flagged) : false
+  const toggleFlag = () => { if (!cur) return; const v = !flagged; setFlags((f) => ({ ...f, [cur.key]: v })); db.cards.update(cur.key, { flagged: v }) }
   const Body = mode === 'audio' ? Audio : mode === 'classic' ? Classic : Glance
   return (
-    <main className="page study" style={{ height: '100%', position: 'relative' }}>
+    <main className={`page study${settings.studyFocus ? ' focus-mode' : ''}`} style={{ height: '100%', position: 'relative' }}>
       {pomo.phase === 'focus' && <div className="ambience" aria-hidden="true" />}
       {pomo.phase === 'focus' && !dismissed && shouldSuggestBreak(ratings, min * 60_000 - pomo.remainingMs) && (
         <div className="card row" role="status" style={{ padding: '10px 12px', gap: 8, justifyContent: 'space-between', background: 'var(--accent-soft)', color: 'var(--on-soft)' }}>
@@ -168,19 +180,27 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
         </div>
       )}
       {pomo.phase !== 'focus' && <p className="pill" role="status" style={{ alignSelf: 'center', margin: 0, background: 'var(--accent-soft)', color: 'var(--on-soft)', fontSize: 14 }}>{overtime ? `Finishing the last ${left}` : 'Time’s up. Finish this card, then take your break.'}</p>}
-      <header className="row review-head" style={{ justifyContent: 'space-between' }}>
+      <header className="row review-head">
         <button className="pill glass" aria-label="End session" onClick={() => go('/')}><IX /></button>
         <span className={`pill glass timer${pomo.phase === 'focus' && pomo.remainingMs < 60_000 ? ' pulse' : ''}`} style={{ gap: 8 }}><Timer size={17} strokeWidth={1.9} aria-hidden="true" /><span className="mono" style={{ fontWeight: 500 }}><Roll text={timer} /></span></span>
+        {topic && <span className="tb-topic tb-extra" title={topic}><span>{deckName}</span><i aria-hidden="true" /><span>{topic}</span></span>}
+        <span className="tb-spacer" />
+        <span className="tb-acc tb-extra" title="Accuracy this block">{acc === undefined ? '–' : `${acc}%`}<span className="sr-only"> correct this block</span></span>
         <span className="pill glass" style={{ whiteSpace: 'nowrap' }}>{q.get('label') ? `${q.get('label')} · ` : ''}{queue ? <Roll text={String(queue.length)} /> : '–'}<span className="narrow-hide"> left</span></span>
-        <span className="row" style={{ gap: 6, flex: 'none' }}>
-          <button className="pill glass" aria-label="Related cards" title="Related cards" onClick={() => setRelated(true)} style={{ padding: '8px 11px' }}><ISearch /></button>
-          <button className="pill glass" aria-label={`Text size for this deck: ${Math.round(scale * 100)}%`} title="Text size for this deck" onClick={cycleScale} style={{ fontWeight: 600, padding: '8px 11px' }}>Aa{scale !== 1 && <span style={{ fontSize: 12, fontWeight: 400, marginLeft: 4 }}>{Math.round(scale * 100)}%</span>}</button>
-          <button className="pill glass" aria-label="Undo last grade" onClick={onUndo} style={{ padding: '8px 11px' }}><IUndo /></button>
+        <span className="tb-div tb-extra" aria-hidden="true" />
+        <span className="row tb-tools">
+          <span className="tb-extra"><SoundButton ambient={settings.ambient} volume={settings.volume} onAmbient={(a) => update({ ambient: a })} onVolume={(v) => update({ volume: v })} /></span>
+          <button className="pill glass tb-extra tb-wide" aria-label="Related cards" title="Related cards" onClick={() => setRelated(true)}><ISearch /></button>
+          <button className="pill glass tb-extra tb-aa" aria-label={`Text size for this deck: ${Math.round(scale * 100)}%`} title="Text size for this deck" onClick={cycleScale} style={{ fontWeight: 600 }}>Aa{scale !== 1 && <span style={{ fontSize: 12, fontWeight: 400, marginLeft: 4 }}>{Math.round(scale * 100)}%</span>}</button>
+          <button className="pill glass tb-wide" aria-pressed={settings.studyFocus} aria-label="Focus mode" title={settings.studyFocus ? 'Show everything' : 'Focus mode: hide extras'} onClick={() => update({ studyFocus: !settings.studyFocus })}><Focus size={18} strokeWidth={1.9} /></button>
+          {queue?.[0] && <button className="pill glass tb-flag" aria-pressed={flagged} aria-label={flagged ? 'Remove flag' : 'Flag this card to edit later'} title={flagged ? 'Flagged for editing' : 'Flag for later'} onClick={toggleFlag}><Flag size={17} strokeWidth={1.9} fill={flagged ? 'currentColor' : 'none'} /></button>}
+          <button className="pill glass" aria-label="Undo last grade" title="Undo" onClick={onUndo}><IUndo /></button>
         </span>
       </header>
-      {queue?.[0] && <div className="study-meta" aria-hidden="true"><span>{queue[0].deck.split('::')[0]}</span>{topicOf(queue[0].tags) && <><i /> <span>{topicOf(queue[0].tags)}</span></>}</div>}
+      {queue?.[0] && <div className="study-meta phone-meta" aria-hidden="true"><span>{deckName}</span>{topic && <><i /> <span>{topic}</span></>}</div>}
       <div className="time-bar" role="progressbar" aria-label="Time in this block" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(1, progress) * 100)}>
-        <span style={{ width: `${Math.min(1, Math.max(0, progress)) * 100}%` }} />
+        <span className="tb-fill" style={{ width: `${Math.min(1, Math.max(0, progress)) * 100}%` }} />
+        <i style={{ left: '25%' }} /><i style={{ left: '50%' }} /><i style={{ left: '75%' }} />
       </div>
       {queue && queue.length === 0 ? (
         <section className="card" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, textAlign: 'center' }}>
@@ -198,9 +218,9 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
         <aside key={why.id} className="why-panel" style={whyAt} role="group" aria-label="What happened with this card?">
           <span className="why-title">What happened?</span>
           <div className="why-opts">
-            <button onClick={() => tagWhy('unknown')}>New to me</button>
-            <button onClick={() => tagWhy('mixed')}>Confused it</button>
-            <button onClick={() => tagWhy('careless')}>Rushed it</button>
+            <button onClick={() => tagWhy('unknown')}><BookOpen size={15} strokeWidth={1.9} aria-hidden="true" />New to me</button>
+            <button onClick={() => tagWhy('mixed')}><Shuffle size={15} strokeWidth={1.9} aria-hidden="true" />Confused it</button>
+            <button onClick={() => tagWhy('careless')}><FastForward size={15} strokeWidth={1.9} aria-hidden="true" />Rushed it</button>
           </div>
           <button className="why-skip" aria-label="Skip" onClick={() => setWhy(undefined)}><X size={16} /></button>
         </aside>

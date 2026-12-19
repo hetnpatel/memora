@@ -68,6 +68,13 @@ function schedule(kind: Ambient, at: number, my: number) {
   timer = setTimeout(() => schedule(kind, next, my), Math.max(0, (next - c.currentTime - 4) * 1000))
 }
 
+let volume = 0.8, base = 0.6
+/** Overall loudness of the focus sound, 0 to 1. Takes effect right away if a sound is playing. */
+export function setAmbientVolume(v: number) {
+  volume = Math.min(1, Math.max(0, v))
+  if (ctx && master) { master.gain.cancelScheduledValues(ctx.currentTime); master.gain.setTargetAtTime(base * volume, ctx.currentTime, 0.08) }
+}
+
 export function playAmbient(kind: Ambient) {
   stopAmbient()
   if (kind === 'off' || typeof AudioContext === 'undefined') return
@@ -82,7 +89,8 @@ export function playAmbient(kind: Ambient) {
   ready.then(() => {
     if (my !== gen || !master) return
     master.gain.setValueAtTime(0, c.currentTime)
-    master.gain.linearRampToValueAtTime(kind === 'lofi' || kind === 'piano' || kind === 'fireside' ? 0.55 : 0.6, c.currentTime + 2.5)
+    base = kind === 'lofi' || kind === 'piano' || kind === 'fireside' ? 0.55 : 0.6
+    master.gain.linearRampToValueAtTime(base * volume, c.currentTime + 2.5)
     schedule(kind, c.currentTime + 0.05, my)
   })
 }
