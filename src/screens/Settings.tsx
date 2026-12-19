@@ -37,6 +37,7 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
         <button className="pill btn-soft" aria-label="Close" onClick={() => go('/')}><IX /></button>
       </header>
       <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <button className="btn btn-soft" style={{ background: 'var(--soft)' }} onClick={() => go('/import')}>Import a deck</button>
         <label className="row" style={{ justifyContent: 'space-between' }}>
           <span>Dark mode</span>
           <input type="checkbox" checked={s.theme === 'dark'} onChange={(e) => update({ theme: e.target.checked ? 'dark' : 'light' })} style={{ width: 24, height: 24, accentColor: 'var(--accent)' }} />

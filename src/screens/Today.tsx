@@ -6,7 +6,7 @@ import { db } from '../core/db'
 import { startDrill } from '../drill'
 import { go, type Settings } from '../settings'
 import { IFlame, IPlus, IUp } from '../ui/Icons'
-import MoreMenu from '../ui/MoreMenu'
+import SplitPill from '../ui/SplitPill'
 import Milestone from '../ui/Milestone'
 import { CountUp } from '../ui/motion'
 import SyncDot from '../ui/SyncDot'
@@ -14,7 +14,7 @@ import { dayKey, kvGet, kvSet } from '../core/db'
 
 type S = Awaited<ReturnType<typeof todayStats>> & { minutes: number; blocks: number; newRemaining: number }
 
-export default function Today({ settings, update }: { settings: Settings; update: (p: Partial<Settings>) => void }) {
+export default function Today({ settings }: { settings: Settings; update?: (p: Partial<Settings>) => void }) {
   const [s, setS] = useState<S>()
   useEffect(() => {
     const now = new Date()
@@ -102,12 +102,9 @@ export default function Today({ settings, update }: { settings: Settings; update
           {p?.daysLeft !== undefined && p.daysLeft <= 14 && (
             <button className="btn btn-accent" style={{ minHeight: 56 }} onClick={async () => startDrill(await cramKeys(new Date()), 'Cram')}>Cram mode: your 200 weakest cards</button>
           )}
-          <div className="home-cta">
-            <button className="btn btn-primary" style={{ flex: 1, minHeight: 62 }} onClick={() => start(settings.focusMin)}>Start {settings.focusMin}-min focus block</button>
-          </div>
+          <SplitPill settings={settings} onStart={() => start(settings.focusMin)} />
         </>
       )}
-      <MoreMenu settings={settings} update={update} />
       {milestone && <Milestone days={milestone} onClose={() => { kvSet(`milestone:${milestone}`, true); setMilestone(undefined) }} />}
     </main>
   )
