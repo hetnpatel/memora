@@ -30,7 +30,7 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
     <main className="page" style={{ maxWidth: 640 }}>
       <header className="row" style={{ justifyContent: 'space-between' }}>
         <h1 style={{ margin: 0, fontSize: 30, fontWeight: 400 }}>Settings</h1>
-        <button className="pill btn-soft" aria-label="Close" onClick={() => go('/')}><IX /></button>
+        <button className="pill btn-soft nav-close" aria-label="Close" onClick={() => go('/')}><IX /></button>
       </header>
       <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <button className="btn btn-soft" style={{ background: 'var(--soft)' }} onClick={() => go('/import')}>Import a deck</button>
@@ -52,6 +52,12 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
           </div>
         </fieldset>
         {toggle('Mix topics', s.mixTopics, (v) => update({ mixTopics: v }), 'Avoids long runs of one subject in a session')}
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <span id="nav-l">Phone navigation<span className="muted" style={{ display: 'block', fontSize: 13 }}>Laptops always use the top bar</span></span>
+          <span className="seg" role="radiogroup" aria-labelledby="nav-l">
+            {([['tabs', 'Tabs'], ['sheet', 'Start + More']] as const).map(([v, l]) => <button key={v} role="radio" aria-checked={s.navStyle === v} onClick={() => update({ navStyle: v })}>{l}</button>)}
+          </span>
+        </div>
         <Stepper label="Daily goal (min)" value={s.goalMin} min={10} max={300} step={5} set={(n) => update({ goalMin: n })} />
         {num('Focus block (min)', s.focusMin, 5, 90, (n) => update({ focusMin: n }))}
         {num('Break (min)', s.breakMin, 1, 30, (n) => update({ breakMin: n }))}

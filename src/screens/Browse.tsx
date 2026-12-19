@@ -31,7 +31,7 @@ export default function Browse() {
     <main className="page" style={{ maxWidth: 720 }}>
       <header className="row" style={{ justifyContent: 'space-between' }}>
         <h1 style={{ margin: 0, fontSize: 30, fontWeight: 400 }}>Browse</h1>
-        <button className="pill btn-soft" aria-label="Close" onClick={() => go('/')}><IX /></button>
+        <button className="pill btn-soft nav-close" aria-label="Close" onClick={() => go('/')}><IX /></button>
       </header>
       <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <span className="muted" style={{ fontSize: 13 }}>Search card text, or type tag:Renal or suspended</span>

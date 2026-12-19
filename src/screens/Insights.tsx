@@ -42,7 +42,7 @@ export default function Insights({ settings }: { settings: Settings }) {
     <main className="page">
       <header className="row" style={{ justifyContent: 'space-between' }}>
         <h1 style={{ margin: 0, fontSize: 34, fontWeight: 400, letterSpacing: '-.02em' }}>Insights</h1>
-        <button className="pill btn-soft" aria-label="Close" onClick={() => go('/')}><IX /></button>
+        <button className="pill btn-soft nav-close" aria-label="Close" onClick={() => go('/')}><IX /></button>
       </header>
       {!d ? <p className="muted">Crunching your reviews…</p> : (
         <div className="today-grid">

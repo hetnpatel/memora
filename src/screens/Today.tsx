@@ -6,7 +6,7 @@ import { db } from '../core/db'
 import { startDrill } from '../drill'
 import { go, type Settings } from '../settings'
 import { IFlame, IPlus, IUp } from '../ui/Icons'
-import SplitPill from '../ui/SplitPill'
+import StartBar from '../ui/StartBar'
 import Milestone from '../ui/Milestone'
 import { CountUp, Num } from '../ui/motion'
 import SyncDot from '../ui/SyncDot'
@@ -107,7 +107,7 @@ export default function Today({ settings }: { settings: Settings; update?: (p: P
           {p?.daysLeft !== undefined && p.daysLeft <= 14 && (
             <button className="btn btn-accent" style={{ minHeight: 56 }} onClick={async () => startDrill(await cramKeys(new Date()), 'Cram')}>Cram mode: your 200 weakest cards</button>
           )}
-          <SplitPill settings={settings} onStart={() => start(settings.focusMin)} />
+          <StartBar settings={settings} onStart={() => start(settings.focusMin)} />
         </>
       )}
       {milestone && <Milestone days={milestone} onClose={() => { kvSet(`milestone:${milestone}`, true); setMilestone(undefined) }} />}
