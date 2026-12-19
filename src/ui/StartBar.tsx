@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import { playAmbient, stopAmbient, type Ambient } from '../core/ambient'
 import { go, type Settings } from '../settings'
 import { addCard } from '../core/study'
 import { IGear, IOrbit } from './Icons'
@@ -11,7 +12,6 @@ const IFilter = () => <svg {...S}><path d="M4 5h16l-6 8v6l-4-2v-4z" /></svg>
 const ITimer = () => <svg {...S}><circle cx="12" cy="13" r="8" /><path d="M12 9v4l2 2M9 2h6" /></svg>
 const IUpload = () => <svg {...S}><path d="M12 15V4M7 9l5-5 5 5M5 20h14" /></svg>
 const IClose = () => <svg {...S}><path d="M6 6l12 12M18 6L6 18" /></svg>
-const IHelp = () => <svg {...S}><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 015 .5c0 1.5-2.5 2-2.5 3.5M12 17h.01" /></svg>
 const IMore = () => <svg {...S}><circle cx="5" cy="12" r="1.4" fill="currentColor" /><circle cx="12" cy="12" r="1.4" fill="currentColor" /><circle cx="19" cy="12" r="1.4" fill="currentColor" /></svg>
 
 type Tile = { label: string; Icon: () => React.JSX.Element; act: () => void }
@@ -20,7 +20,19 @@ type Tile = { label: string; Icon: () => React.JSX.Element; act: () => void }
  * Start a focus block, or open More: a sheet with quick sessions and every other action.
  * With phone navigation set to "Start + More", the sheet also holds Insights, Browse and Settings.
  */
-export default function StartBar({ settings, onStart, inline = false }: { settings: Settings; onStart: () => void; inline?: boolean }) {
+const SOUNDS: [Ambient, string][] = [['off', 'Off'], ['lofi', 'Lo-fi rain'], ['lofi-piano', 'Piano'], ['lofi-cafe', 'Café'], ['lofi-night', 'Night'], ['rain', 'Rain'], ['brown', 'Brown noise']]
+
+export default function StartBar({ settings, onStart, inline = false, onAmbient }: { settings: Settings; onStart: () => void; inline?: boolean; onAmbient?: (a: Ambient) => void }) {
+  // Choosing a sound plays a 6-second preview; it then plays during focus blocks.
+  const preview = useRef(0)
+  const pickSound = (a: Ambient) => { onAmbient?.(a); clearTimeout(preview.current); if (a === 'off') { stopAmbient(); return } playAmbient(a); preview.current = window.setTimeout(stopAmbient, 6000) }
+  useEffect(() => () => { clearTimeout(preview.current); if (preview.current) stopAmbient() }, [])
+  const soundRow = onAmbient && (
+    <div className="opt-row" role="radiogroup" aria-label="Background sound">
+      <span className="opt-label">Sound</span>
+      <div className="opt-chips">{SOUNDS.map(([id, l]) => <button key={id} role="radio" aria-checked={settings.ambient === id} className={`opt-chip${settings.ambient === id ? ' on' : ''}`} onClick={() => pickSound(id)}>{l}</button>)}</div>
+    </div>
+  )
   const [open, setOpen] = useState(false)
   const [adding, setAdding] = useState(false)
   const [front, setFront] = useState('')
@@ -53,7 +65,6 @@ export default function StartBar({ settings, onStart, inline = false }: { settin
     { label: 'Custom', Icon: IFilter, act: () => nav('/custom') },
     { label: 'Exam', Icon: ITimer, act: () => nav('/exam') },
     { label: 'Import', Icon: IUpload, act: () => nav('/import') },
-    { label: 'Guide', Icon: IHelp, act: () => nav('/guide') },
     ...(sheetNav ? [{ label: 'Settings', Icon: IGear, act: () => nav('/settings') }] : []),
   ]
 
@@ -65,12 +76,14 @@ export default function StartBar({ settings, onStart, inline = false }: { settin
       </div>
       {open && inline && (
         <div ref={sheet} className="hero-more" role="group" aria-label="More options">
-          <div className="hero-more-row">
-            <span className="hero-more-label">Quick</span>
-            {[2, 5, 10].map((m) => <button key={m} className="hero-chip" onClick={() => nav(`/review?mode=${settings.mode}&min=${m}`)}>{m} min</button>)}
+          <div className="opt-row">
+            <span className="opt-label">Quick</span>
+            <div className="opt-chips">{[2, 5, 10].map((m) => <button key={m} className="opt-chip accent" onClick={() => nav(`/review?mode=${settings.mode}&min=${m}`)}>{m} min</button>)}</div>
           </div>
-          <div className="hero-more-row">
-            {tiles.map((t) => <button key={t.label} className="hero-chip ghost" onClick={t.act}><t.Icon /><span>{t.label}</span></button>)}
+          {soundRow}
+          <div className="opt-row">
+            <span className="opt-label">Go to</span>
+            <div className="opt-chips">{tiles.map((t) => <button key={t.label} className="opt-chip" onClick={t.act}><t.Icon /><span>{t.label}</span></button>)}</div>
           </div>
         </div>
       )}
@@ -82,6 +95,7 @@ export default function StartBar({ settings, onStart, inline = false }: { settin
             <div className="sheet-quick">
               {[2, 5, 10].map((m) => <button key={m} onClick={() => nav(`/review?mode=${settings.mode}&min=${m}`)}>{m} min</button>)}
             </div>
+            {onAmbient && <><h2 className="sheet-label">Sound</h2><div className="sheet-sounds" role="radiogroup" aria-label="Background sound">{SOUNDS.map(([id, l]) => <button key={id} role="radio" aria-checked={settings.ambient === id} className={settings.ambient === id ? 'on' : ''} onClick={() => pickSound(id)}>{l}</button>)}</div></>}
             <h2 className="sheet-label">Go to</h2>
             <div className="sheet-tiles">
               {tiles.map((t) => <button key={t.label} onClick={t.act}><t.Icon /><span>{t.label}</span></button>)}

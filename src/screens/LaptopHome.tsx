@@ -5,7 +5,7 @@ import { go, type Settings } from '../settings'
 import StartBar from '../ui/StartBar'
 import { Num } from '../ui/motion'
 
-type Props = { hello: string; empty: boolean; settings: Settings; due: number; newLeft: number; minutes: number; blocks: number; streak: number; goalDone: number; daysToExam?: number; week: { label: string; on: boolean; today: boolean }[]; onStart: () => void }
+type Props = { onAmbient: (a: Settings['ambient']) => void; hello: string; empty: boolean; settings: Settings; due: number; newLeft: number; minutes: number; blocks: number; streak: number; goalDone: number; daysToExam?: number; week: { label: string; on: boolean; today: boolean }[]; onStart: () => void }
 type Extra = { days: { label: string; count: number; today: boolean }[]; why: Awaited<ReturnType<typeof missReasons>>; leech: string[]; topics: Mastery[] }
 
 const WHY = { unknown: ['Mostly new gaps', 'Cover these topics once in a first-pass resource, then let reviews hold them.'], mixed: ['Mostly look-alikes', 'Study confusable pairs side by side, then mix them in a custom session.'], careless: ['Mostly slips', 'Slow down: read the whole question before you flip the card.'] } as const
@@ -41,7 +41,7 @@ export default function LaptopHome(p: Props) {
             <button className="btn start-alt" onClick={() => dispatchEvent(new Event('memora:add-card'))}>Write a card</button>
           </div>
         ) : null}
-        <div style={{ display: p.empty ? 'none' : 'block' }}><StartBar inline settings={p.settings} onStart={p.onStart} /></div>
+        <div style={{ display: p.empty ? 'none' : undefined }}><StartBar inline settings={p.settings} onStart={p.onStart} onAmbient={p.onAmbient} /></div>
       </section>
 
       <section className="lh-tile lh-streak">

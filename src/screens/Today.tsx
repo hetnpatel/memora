@@ -15,7 +15,7 @@ import { dayKey, kvGet, kvSet } from '../core/db'
 
 type S = Awaited<ReturnType<typeof todayStats>> & { minutes: number; blocks: number; newRemaining: number }
 
-export default function Today({ settings }: { settings: Settings; update?: (p: Partial<Settings>) => void }) {
+export default function Today({ settings, update }: { settings: Settings; update?: (p: Partial<Settings>) => void }) {
   const [s, setS] = useState<S>()
   useEffect(() => {
     const now = new Date()
@@ -55,7 +55,7 @@ export default function Today({ settings }: { settings: Settings; update?: (p: P
 
   if (wide && s) return (
     <main className="page lhome">
-      <LaptopHome hello={hello} empty={s.total === 0} settings={settings} due={s.due} newLeft={s.newLeft} minutes={s.minutes} blocks={s.blocks} streak={st} goalDone={goalDone} daysToExam={days} week={week.map((w) => ({ label: w.label, on: w.on, today: w.today }))} onStart={() => start(settings.focusMin)} />
+      <LaptopHome onAmbient={(a) => update?.({ ambient: a })} hello={hello} empty={s.total === 0} settings={settings} due={s.due} newLeft={s.newLeft} minutes={s.minutes} blocks={s.blocks} streak={st} goalDone={goalDone} daysToExam={days} week={week.map((w) => ({ label: w.label, on: w.on, today: w.today }))} onStart={() => start(settings.focusMin)} />
       {milestone && <Milestone days={milestone} onClose={() => { kvSet(`milestone:${milestone}`, true); setMilestone(undefined) }} />}
     </main>
   )
@@ -107,7 +107,7 @@ export default function Today({ settings }: { settings: Settings; update?: (p: P
           {p?.daysLeft !== undefined && p.daysLeft <= 14 && (
             <button className="btn btn-accent" style={{ minHeight: 56 }} onClick={async () => startDrill(await cramKeys(new Date()), 'Cram')}>Cram mode: your 200 weakest cards</button>
           )}
-          <StartBar settings={settings} onStart={() => start(settings.focusMin)} />
+          <StartBar settings={settings} onStart={() => start(settings.focusMin)} onAmbient={(a) => update?.({ ambient: a })} />
         </>
       )}
       {milestone && <Milestone days={milestone} onClose={() => { kvSet(`milestone:${milestone}`, true); setMilestone(undefined) }} />}
