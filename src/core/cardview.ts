@@ -1,4 +1,5 @@
 import DOMPurify from 'dompurify'
+import { renderMath } from './math'
 import { db, type CardRow } from './db'
 import { renderCard, safeDecode, typeField } from './render'
 
@@ -14,14 +15,14 @@ const NAMES = /(?:src=["']?([^"' >]+))|(?:\[sound:([^\]]+)\])/g
 export type CardView = { key: string; q: string; a: string; css: string; typeAnswer?: string; tags: string[]; isNew: boolean }
 
 // Deck HTML is untrusted. DOMPurify strips scripts, event handlers, javascript: URLs, forms, frames, meta and base tags;
-// only blob:/data: images and media (our own extracted files) may load. Rendering still happens in a no-script sandbox.
+// links to other sites (http:, javascript: …) are removed; our own blob:/data: media and plain values stay. Rendering still happens in a no-script sandbox.
 // Fallback for non-browser contexts (tests): strip scripts and inline handlers.
 const basic = (h: string) => h.replace(/<script[\s\S]*?<\/script>/gi, '').replace(/\son\w+=("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
 const clean = (h: string) => typeof DOMPurify.sanitize !== 'function' ? basic(h) : DOMPurify.sanitize(h, {
   FORBID_TAGS: ['form', 'input', 'button', 'textarea', 'select', 'iframe', 'frame', 'object', 'embed', 'meta', 'base', 'link', 'style'],
   FORBID_ATTR: ['action', 'formaction', 'srcset', 'ping', 'background'],
-  ALLOWED_URI_REGEXP: /^(?:blob:|data:image\/|data:audio\/|#)/i,
-  ADD_ATTR: ['data-io', 'data-ord'],
+  ALLOWED_URI_REGEXP: /^(?:blob:|data:image\/|data:audio\/|#|[^a-z]|[a-z+.\-]+(?:[^a-z+.\-:]|$))/i,
+  ADD_ATTR: ['data-io', 'data-ord', 'display', 'displaystyle', 'mathvariant', 'mathsize', 'mathcolor', 'width', 'height', 'depth', 'lspace', 'rspace', 'voffset', 'stretchy', 'fence', 'separator', 'accent', 'accentunder', 'linethickness', 'scriptlevel', 'columnalign', 'rowspacing', 'columnspacing', 'rowlines', 'columnlines', 'frame', 'movablelimits', 'minsize', 'maxsize', 'symmetric', 'largeop', 'form', 'xmlns'],
 })
 
 /** Loads a card's note/model, resolves its media to object URLs, and renders both sides. */
@@ -45,5 +46,5 @@ export async function loadCard(c: CardRow, opts: { reverse?: boolean } = {}): Pr
   const url = (n: string) => urls.get(key(n))
   const tf = typeField(model, c.ord)
   const typeAnswer = tf ? note.fields[model.flds.indexOf(tf)]?.replace(/<[^>]*>/g, '').trim() : undefined
-  return { key: c.key, q: clean(renderCard(model, note, c.ord, 'q', url)), a: clean(renderCard(model, note, c.ord, 'a', url)), css: model.css, typeAnswer, tags: c.tags, isNew: !c.fsrs }
+  return { key: c.key, q: clean(renderMath(renderCard(model, note, c.ord, 'q', url))), a: clean(renderMath(renderCard(model, note, c.ord, 'a', url))), css: model.css, typeAnswer, tags: c.tags, isNew: !c.fsrs }
 }

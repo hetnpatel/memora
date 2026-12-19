@@ -116,6 +116,7 @@ export default function StartBar({ settings, onStart, inline = false, onAmbient 
               <textarea required autoFocus rows={2} value={front} onChange={(e) => setFront(e.target.value)} placeholder="Pathoma ch. 4: what causes nutmeg liver?" style={{ padding: 12, borderRadius: 14, border: '1px solid var(--line)', background: 'var(--soft)', fontSize: 16, resize: 'vertical' }} /></label>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}><span className="muted" style={{ fontSize: 13 }}>Back</span>
               <textarea rows={2} value={back} onChange={(e) => setBack(e.target.value)} placeholder="Right heart failure (congestion)" style={{ padding: 12, borderRadius: 14, border: '1px solid var(--line)', background: 'var(--soft)', fontSize: 16, resize: 'vertical' }} /></label>
+            <p className="muted" style={{ margin: 0, fontSize: 12.5, lineHeight: 1.5 }}>Math: <code>{'\\(E = mc^2\\)'}</code> inline or <code>{'\\[ \\frac{a}{b} \\]'}</code> on its own line. Chemistry: <code>{'\\(\\ce{2H2 + O2 -> 2H2O}\\)'}</code></p>
             <div className="row">
               <button type="button" className="btn btn-soft" style={{ flex: 1, background: 'var(--soft)' }} onClick={() => setAdding(false)}>Cancel</button>
               <button className="btn btn-primary" style={{ flex: 1 }}>Add card</button>
