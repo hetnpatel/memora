@@ -639,12 +639,14 @@ h1, h2, .lh-headline { letter-spacing: -.03em; }
 
 /* iPad and laptop: the greeting and cards line up with the search bar, and move right with it when the menu opens */
 @media (min-width: 700px) {
-  .with-nav-main > .top-bar, .with-nav-main > .page { max-width: 1280px; margin: 0; padding-right: 18px; box-sizing: border-box; }
+  .with-nav-main > .top-bar, .with-nav-main > .page:is(.home, .lhome) { max-width: 1280px; margin: 0; padding-right: 18px; box-sizing: border-box; }
   .with-nav-main > .top-bar { padding-left: 18px; }
-  .with-nav-main > .page { padding-left: 80px; transition: padding-left .42s cubic-bezier(.2,.8,.2,1); }
-  [data-menu='open'] .with-nav-main > .page { padding-left: 18px; }
+  .with-nav-main > .page:is(.home, .lhome) { padding-left: 80px; transition: padding-left .42s cubic-bezier(.2,.8,.2,1); }
+  [data-menu='open'] .with-nav-main > .page:is(.home, .lhome) { padding-left: 18px; }
+  /* Browse, Insights and Settings sit centered in the space beside the menu */
+  .with-nav-main > .page:not(.home):not(.lhome) { margin-left: auto; margin-right: auto; padding-left: 18px; padding-right: 18px; box-sizing: border-box; }
 }
-@media (min-width: 700px) and (prefers-reduced-motion: reduce) { .with-nav-main > .page { transition: none; } }
+@media (min-width: 700px) and (prefers-reduced-motion: reduce) { .with-nav-main > .page:is(.home, .lhome) { transition: none; } }
 
 /* Profile row in Settings; your name in the menu opens it */
 .profile { display: flex; align-items: center; gap: 14px; }
