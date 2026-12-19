@@ -5,7 +5,7 @@ import { scaleFor, setScale } from '../core/textscale'
 import { interleave } from '../core/scheduler'
 import { topicOf } from '../core/insights'
 import { Roll, SkeletonCard } from '../ui/motion'
-import { BookOpen, FastForward, Flag, Focus, Shuffle, Timer } from 'lucide-react'
+import { BookOpen, FastForward, Flag, Focus, Shuffle } from 'lucide-react'
 import SoundButton from '../ui/SoundButton'
 import type { Why } from '../core/db'
 import { LeechSheet, RelatedSheet } from './ReviewSheets'
@@ -19,7 +19,7 @@ import { go, type Mode, type Settings } from '../settings'
 import { unsyncReview } from '../core/sync'
 import { drillKeys } from '../drill'
 import { ISearch, IUndo, IX } from '../ui/Icons'
-import { EmptyArt } from '../ui/motion'
+import { EmptyArt, TimerRing } from '../ui/motion'
 import { cue } from '../core/cues'
 import { dayKey, kvGet, kvSet } from '../core/db'
 import Glance from './modes/Glance'
@@ -182,7 +182,7 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
       {pomo.phase !== 'focus' && <p className="pill" role="status" style={{ alignSelf: 'center', margin: 0, background: 'var(--accent-soft)', color: 'var(--on-soft)', fontSize: 14 }}>{overtime ? `Finishing the last ${left}` : 'Time’s up. Finish this card, then take your break.'}</p>}
       <header className="row review-head">
         <button className="pill glass" aria-label="End session" onClick={() => go('/')}><IX /></button>
-        <span className={`pill glass timer${pomo.phase === 'focus' && pomo.remainingMs < 60_000 ? ' pulse' : ''}`} style={{ gap: 8 }}><Timer size={17} strokeWidth={1.9} aria-hidden="true" /><span className="mono" style={{ fontWeight: 500 }}><Roll text={timer} /></span></span>
+        <TimerRing progress={progress} label={timer} urgent={pomo.phase === 'focus' && pomo.remainingMs < 60_000} />
         {topic && <span className="tb-topic tb-extra" title={topic}><span>{deckName}</span><i aria-hidden="true" /><span>{topic}</span></span>}
         <span className="tb-spacer" />
         <span className="tb-acc tb-extra" title="Accuracy this block">{acc === undefined ? '–' : `${acc}%`}<span className="sr-only"> correct this block</span></span>

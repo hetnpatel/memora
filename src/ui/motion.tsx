@@ -16,20 +16,20 @@ export function CountUp({ from, to, ms = 900 }: { from: number; to: number; ms?:
   return <>{v}</>
 }
 
-/** The folded spiral opens, then fades into the app. Once per visit. */
+/** The mark starts large and spirals inward until it settles into the logo, then the app fades in. Once per visit. */
 export function Splash() {
   const [stage, setStage] = useState<'in' | 'out' | 'done'>(() => { try { return !sessionStorage.getItem('splash') && !reduced() ? 'in' : 'done' } catch { return 'done' } })
   useEffect(() => {
     if (stage === 'done') return
     try { sessionStorage.setItem('splash', '1') } catch { /* ignore */ }
     const root = document.documentElement
-    const a = setTimeout(() => { setStage('out'); root.classList.add('revealing') }, 1150)
-    const b = setTimeout(() => setStage('done'), 1650)
-    const c = setTimeout(() => root.classList.remove('revealing'), 2000)
+    const a = setTimeout(() => { setStage('out'); root.classList.add('revealing') }, 1900)
+    const b = setTimeout(() => setStage('done'), 2400)
+    const c = setTimeout(() => root.classList.remove('revealing'), 2750)
     return () => { clearTimeout(a); clearTimeout(b); clearTimeout(c) }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
   if (stage === 'done') return null
-  return <div className={`splash${stage === 'out' ? ' leaving' : ''}`} aria-hidden="true"><div className="splash-mark"><Logo size={104} animate /><span className="splash-word">Memora</span></div></div>
+  return <div className={`splash${stage === 'out' ? ' leaving' : ''}`} aria-hidden="true"><div className="splash-mark"><span className="splash-logo"><Logo size={104} /></span><span className="splash-word">Memora</span></div></div>
 }
 
 /** Focus timer as a ring with a glowing tip; pulses in the last minute. */

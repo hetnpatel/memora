@@ -402,7 +402,17 @@ h1, h2, .lh-headline { letter-spacing: -.03em; }
 /* Opening animation: the logo unfolds, then hands over to the home screen */
 .splash { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; background: var(--bg); transition: opacity .45s ease, backdrop-filter .45s; }
 .splash-mark { display: flex; flex-direction: column; align-items: center; gap: 16px; transition: transform .5s cubic-bezier(.6,0,.2,1), opacity .45s; }
-.splash-word { font-size: 22px; font-weight: 600; letter-spacing: -.03em; animation: word-in .5s ease-out .55s both; }
+.splash-word { font-size: 22px; font-weight: 600; letter-spacing: -.03em; animation: word-in .5s ease-out 1.2s both; }
+/* opening: the logo starts huge and faint, then spirals inward along a curve, shrinking and turning until it lands as the logo */
+.splash-logo { display: block; transform-origin: 50% 50%; will-change: transform, opacity, filter; animation: logo-spiral 1.35s cubic-bezier(.22,.8,.24,1) both; }
+@keyframes logo-spiral {
+  0%   { transform: translate(14vw, -10vh) rotate(-420deg) scale(5.2); opacity: 0; filter: blur(6px); }
+  18%  { opacity: .55; filter: blur(3px); }
+  45%  { transform: translate(-7vw, 6vh) rotate(-170deg) scale(2.4); opacity: .9; filter: blur(.5px); }
+  72%  { transform: translate(2vw, -1.5vh) rotate(-35deg) scale(1.25); opacity: 1; filter: blur(0); }
+  88%  { transform: translate(0, 0) rotate(6deg) scale(.97); }
+  100% { transform: translate(0, 0) rotate(0) scale(1); opacity: 1; }
+}
 .splash.leaving { opacity: 0; }
 .splash.leaving .splash-mark { transform: translateY(-14vh) scale(.42); opacity: 0; }
 .logo-anim .logo-tile { animation: tile-in .45s cubic-bezier(.2,.9,.3,1.15) both; transform-origin: 50px 50px; }
@@ -733,12 +743,16 @@ button.side-me:hover { background: color-mix(in srgb, var(--card) 80%, transpare
   .page.study.focus-mode > .review-head, .page.study.focus-mode > .time-bar { width: auto; }
 }
 
-/* ---------- Time bar: a glass track with quarter marks that fills as the block runs ---------- */
-.time-bar { position: relative; height: 12px; border-radius: 6px; flex: none; overflow: hidden; box-sizing: border-box;
-  background: color-mix(in srgb, var(--card) 55%, transparent); border: 1px solid color-mix(in srgb, var(--text) 14%, transparent);
-  box-shadow: inset 0 1px 2px rgba(16,24,40,.06); }
-.time-bar .tb-fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: var(--text); transition: width 1s linear; min-width: 10px; }
-.time-bar i { position: absolute; top: 2px; bottom: 2px; width: 2px; margin-left: -1px; border-radius: 1px; background: color-mix(in srgb, var(--muted) 55%, transparent); z-index: 1; }
+/* ---------- Time bar: a glass pill with a warm, palette-colored fill, like a thermostat dial laid on its side ---------- */
+.time-bar { position: relative; height: 18px; border-radius: 9px; flex: none; box-sizing: border-box; padding: 3px; overflow: hidden;
+  background: color-mix(in srgb, var(--card) 72%, transparent); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px);
+  border: 1px solid color-mix(in srgb, #fff 65%, transparent); box-shadow: 0 6px 16px -10px rgba(16,24,40,.35), inset 0 1px 2px rgba(16,24,40,.06); }
+.time-bar .tb-fill { position: absolute; left: 3px; top: 3px; bottom: 3px; border-radius: 6px; min-width: 12px; max-width: calc(100% - 6px);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 45%, #fff), var(--accent) 55%, color-mix(in srgb, var(--accent) 78%, #9a3412));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 2px 8px -2px color-mix(in srgb, var(--accent) 60%, transparent); transition: width 1s linear; }
+.time-bar .tb-fill::after { content: ''; position: absolute; right: 3px; top: 50%; width: 6px; height: 6px; margin-top: -3px; border-radius: 50%; background: rgba(255,255,255,.9); box-shadow: 0 0 0 2px color-mix(in srgb, #fff 35%, transparent); }
+.time-bar i { position: absolute; top: 5px; bottom: 5px; width: 2px; margin-left: -1px; border-radius: 1px; background: color-mix(in srgb, var(--muted) 35%, transparent); z-index: 1; }
+[data-theme='dark'] .time-bar { background: rgba(255,255,255,.06); border-color: rgba(255,255,255,.1); }
 @media (prefers-reduced-motion: reduce) { .time-bar .tb-fill { transition: none; } }
 
 /* ---------- What happened: liquid glass ---------- */
@@ -762,3 +776,9 @@ button.side-me:hover { background: color-mix(in srgb, var(--card) 80%, transpare
 .why-opts button:active { transform: scale(.97); }
 [data-theme='dark'] .why-opts button { background: linear-gradient(180deg, rgba(255,255,255,.14), rgba(255,255,255,.05)) !important; border-color: rgba(255,255,255,.14) !important; box-shadow: inset 0 1px 0 rgba(255,255,255,.12) !important; }
 @media (max-width: 420px) { .why-opts button svg { display: none; } }
+@media (max-width: 699px) {
+  .review-head .timer { padding: 4px 10px 4px 4px !important; gap: 6px !important; }
+  .review-head .timer svg { width: 28px; height: 28px; }
+  .tb-tools { gap: 2px; }
+}
+@media (max-width: 430px) { .review-head .pill:not(.timer) { padding: 8px 7px; } .review-head { padding: 5px; gap: 2px !important; } .tb-tools { gap: 1px !important; } }
