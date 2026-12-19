@@ -23,12 +23,12 @@ const link = (t: (typeof TABS)[number], cur: string, cls: string) => (
  * Laptop: a solid sidebar with the logo. iPad: a top bar with the logo, section links and search.
  * Phone: a bottom tab bar (hidden when phone navigation is set to "Start + More").
  */
-export default function AppNav({ path, settings, menuOpen }: { path: string; settings: Settings; menuOpen: boolean }) {
+export default function AppNav({ path, settings, menuOpen, onMenu }: { path: string; settings: Settings; menuOpen: boolean; onMenu: () => void }) {
   const initial = (settings.name || '').trim().charAt(0).toUpperCase()
   return (
     <>
-      <aside id="side-nav" className="side-nav" aria-label="Main" inert={!menuOpen && matchMedia('(min-width: 1200px)').matches ? true : undefined}>
-        <a href="#/" className="brand" onClick={(e) => { e.preventDefault(); go('/') }}><Logo size={34} /><span>Memora</span></a>
+      <aside id="side-nav" className="side-nav" aria-label="Main">
+        <button type="button" className="side-toggle" aria-label="Hide menu" title="Hide menu" aria-expanded={menuOpen} aria-controls="side-nav" onClick={(e) => { const kb = e.detail === 0; onMenu(); if (kb) setTimeout(() => document.querySelector<HTMLElement>('.menu-toggle')?.focus(), 60) }}><Logo size={36} /><span>Memora</span></button>
         <nav className="side-links">{TABS.map((t) => link(t, path, 'side-link'))}</nav>
         {settings.name && <div className="side-me"><span className="avatar" aria-hidden="true">{initial}</span><span>{settings.name}</span></div>}
       </aside>
@@ -52,7 +52,8 @@ export function TopBar({ path, menuOpen, onMenu }: { path: string; menuOpen: boo
   return (
     <header className="top-bar">
       <a href="#/" className="brand tb-only" onClick={(e) => { e.preventDefault(); go('/') }}><Logo size={30} /><span>Memora</span></a>
-      <button type="button" className="menu-toggle" aria-label={menuOpen ? 'Hide menu' : 'Show menu'} title={menuOpen ? 'Hide menu' : 'Menu'} aria-expanded={menuOpen} aria-controls="side-nav" onClick={onMenu}><Logo size={36} /></button>
+      <button type="button" className="menu-toggle" aria-label="Show menu" title="Menu" aria-expanded={menuOpen} aria-controls="side-nav" tabIndex={menuOpen ? -1 : 0} aria-hidden={menuOpen || undefined}
+        onClick={(e) => { const kb = e.detail === 0; onMenu(); if (kb) setTimeout(() => document.querySelector<HTMLElement>('.side-toggle')?.focus(), 60) }}><Logo size={36} /></button>
       <nav className="top-links tb-only" aria-label="Main">{TABS.map((t) => link(t, path, 'top-link'))}</nav>
       <form className="top-search" role="search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) go(`/browse?q=${encodeURIComponent(q.trim())}`) }}>
         <Search size={18} strokeWidth={2} aria-hidden="true" />

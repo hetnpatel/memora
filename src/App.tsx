@@ -42,7 +42,7 @@ export default function App() {
   useEffect(() => { document.documentElement.dataset.menu = menu ? 'open' : 'closed'; try { localStorage.setItem('menu', menu ? 'open' : 'closed') } catch { /* storage blocked */ } }, [menu])
   if (!settings.onboarded) return <><Splash /><Onboarding onDone={(name) => update({ name, onboarded: true })} /></>
   const screen = pick()
-  return <><Splash />{NAV_PATHS.includes(path) ? <div className="with-nav"><AppNav path={path} settings={settings} menuOpen={menu} /><div className="with-nav-main"><TopBar key={path} path={path} menuOpen={menu} onMenu={() => setMenu((m) => !m)} />{screen}</div></div> : screen}</>
+  return <><Splash />{NAV_PATHS.includes(path) ? <div className="with-nav"><AppNav path={path} settings={settings} menuOpen={menu} onMenu={() => setMenu((m) => !m)} /><div className="with-nav-main"><TopBar key={path} path={path} menuOpen={menu} onMenu={() => setMenu((m) => !m)} />{screen}</div></div> : screen}</>
   function pick() {
   if (path === '/review') return <Review settings={settings} q={q} update={update} />
   if (path === '/import') return <Suspense fallback={<p className="page muted">Loading…</p>}><Import /></Suspense>
