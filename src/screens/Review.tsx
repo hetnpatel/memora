@@ -5,6 +5,7 @@ import { scaleFor, setScale } from '../core/textscale'
 import { interleave } from '../core/scheduler'
 import { topicOf } from '../core/insights'
 import { Roll, SkeletonCard } from '../ui/motion'
+import { Timer } from 'lucide-react'
 import type { Why } from '../core/db'
 import { LeechSheet, RelatedSheet } from './ReviewSheets'
 import type { CardRow, Rating } from '../core/db'
@@ -17,7 +18,7 @@ import { go, type Mode, type Settings } from '../settings'
 import { unsyncReview } from '../core/sync'
 import { drillKeys } from '../drill'
 import { ISearch, IUndo, IX } from '../ui/Icons'
-import { EmptyArt, TimerRing } from '../ui/motion'
+import { EmptyArt } from '../ui/motion'
 import { cue } from '../core/cues'
 import { dayKey, kvGet, kvSet } from '../core/db'
 import Glance from './modes/Glance'
@@ -101,13 +102,11 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
   const [scale, setScaleState] = useState(1)
   const applyScale = (deck: string) => { const v = scaleFor(deck); setScaleState(v); document.documentElement.style.setProperty('--card-scale', String(v)); dispatchEvent(new Event('memora:cardscale')) }
   const cycleScale = () => { const c = queue?.[0]; if (!c) return; const order = [1, 0.85, 0.7, 1.15], v = order[(order.indexOf(scale) + 1) % order.length]; setScale(c.deck, v); applyScale(c.deck) }
-  const [lastGrade, setLastGrade] = useState<Rating>()
   const onGrade = useCallback(async (r: Rating) => {
     const c = queue?.[0]
     if (!c || !card || busy.current || card.key !== c.key || shownKey.current !== c.key) return
     busy.current = true
     shownKey.current = undefined
-    setLastGrade(r)
     try {
       const ms = Math.min(Date.now() - shownAt.current, 120_000)
       const { due, id } = await grade(c.key, r, ms)
@@ -171,7 +170,7 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
       {pomo.phase !== 'focus' && <p className="pill" role="status" style={{ alignSelf: 'center', margin: 0, background: 'var(--accent-soft)', color: 'var(--on-soft)', fontSize: 14 }}>{overtime ? `Finishing the last ${left}` : 'Time’s up. Finish this card, then take your break.'}</p>}
       <header className="row review-head" style={{ justifyContent: 'space-between' }}>
         <button className="pill glass" aria-label="End session" onClick={() => go('/')}><IX /></button>
-        <TimerRing progress={progress} label={timer} urgent={pomo.phase === 'focus' && pomo.remainingMs < 60_000} tint={blockTint(ratings)} />
+        <span className={`pill glass timer${pomo.phase === 'focus' && pomo.remainingMs < 60_000 ? ' pulse' : ''}`} style={{ gap: 8 }}><Timer size={17} strokeWidth={1.9} aria-hidden="true" /><span className="mono" style={{ fontWeight: 500 }}><Roll text={timer} /></span></span>
         <span className="pill glass" style={{ whiteSpace: 'nowrap' }}>{q.get('label') ? `${q.get('label')} · ` : ''}{queue ? <Roll text={String(queue.length)} /> : '–'}<span className="narrow-hide"> left</span></span>
         <span className="row" style={{ gap: 6, flex: 'none' }}>
           <button className="pill glass" aria-label="Related cards" title="Related cards" onClick={() => setRelated(true)} style={{ padding: '8px 11px' }}><ISearch /></button>
@@ -180,11 +179,8 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
         </span>
       </header>
       {queue?.[0] && <div className="study-meta" aria-hidden="true"><span>{queue[0].deck.split('::')[0]}</span>{topicOf(queue[0].tags) && <><i /> <span>{topicOf(queue[0].tags)}</span></>}</div>}
-      <div className="grade-bar" data-grade={lastGrade ?? ''} style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0,1fr))', gap: 6 }} aria-hidden="true">
-        {Array.from({ length: 6 }, (_, i) => {
-          const at = Math.min(5, Math.floor(progress * 6))
-          return <span key={i} className={i === at ? 'hatch' : ''} style={{ height: 8, borderRadius: 4, background: i < at ? 'var(--bar, var(--primary))' : i > at ? 'var(--line)' : undefined }} />
-        })}
+      <div className="time-bar" role="progressbar" aria-label="Time in this block" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(1, progress) * 100)}>
+        <span style={{ width: `${Math.min(1, Math.max(0, progress)) * 100}%` }} />
       </div>
       {queue && queue.length === 0 ? (
         <section className="card" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, textAlign: 'center' }}>
@@ -216,8 +212,3 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
 }
 
 /** Timer color from this block's grades: red when it's rough, amber when shaky, green when solid, blue when easy. */
-function blockTint(r: number[]) {
-  if (!r.length) return 'var(--accent)'
-  const m = r.reduce((a, b) => a + b, 0) / r.length
-  return m < 1.8 ? '#E5484D' : m < 2.6 ? '#F59E0B' : m < 3.5 ? '#30A46C' : '#3E8EF7'
-}

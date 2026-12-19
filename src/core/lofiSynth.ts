@@ -7,9 +7,10 @@
  *  - jazz:  brushed drums, walking bass, jazz comping, a touch faster ("Jazz café")
  *  - guitar: fingerpicked plucked-string guitar over soft brushed drums
  *  - piano:  slow felt piano with long room, no drums ("Ambient piano")
+ *  - fireside: mellow keys and soft, distant drums by a crackling fire with a quiet wind outside
  * Written as a generator so a long render can hand the thread back between chunks.
  */
-export type LofiStyle = 'beats' | 'keys' | 'jazz' | 'guitar' | 'piano'
+export type LofiStyle = 'beats' | 'keys' | 'jazz' | 'guitar' | 'piano' | 'fireside'
 
 const mtof = (m: number) => 440 * 2 ** ((m - 69) / 12)
 
@@ -35,6 +36,10 @@ const PROGS: Record<LofiStyle, [number, number[]][][]> = {
     [[36, [55, 59, 62, 64]], [45, [55, 60, 64, 67]], [41, [57, 60, 64, 67]], [43, [55, 59, 62, 69]]], // Cmaj9 Am7 Fmaj7 G6/9
     [[41, [57, 60, 64, 67]], [36, [55, 59, 64, 67]], [38, [57, 60, 64, 65]], [43, [55, 59, 62, 67]]],
   ],
+  fireside: [
+    [[41, [52, 57, 60, 64]], [40, [50, 55, 59, 62]], [38, [53, 57, 60, 64]], [43, [53, 59, 62, 65]]], // Fmaj7 Em7 Dm9 G7
+    [[36, [52, 55, 59, 62]], [45, [52, 55, 60, 64]], [41, [53, 57, 60, 64]], [43, [53, 59, 62, 65]]],
+  ],
   jazz: [
     [[38, [53, 57, 60, 64]], [43, [53, 59, 64, 69]], [36, [52, 55, 59, 62]], [33, [55, 60, 63, 67]]], // Dm9 G13 Cmaj9 A7alt-ish
     [[41, [52, 57, 60, 64]], [46, [52, 56, 58, 62]], [45, [55, 60, 64, 67]], [38, [53, 57, 60, 64]]],
@@ -43,7 +48,7 @@ const PROGS: Record<LofiStyle, [number, number[]][][]> = {
 
 export function* renderLofi(style: LofiStyle, sr: number, bars = 8, seed = Math.floor(Math.random() * 1e9)): Generator<void, [Float32Array, Float32Array]> {
   const R = rng(seed)
-  const bpm = style === 'jazz' ? 84 : style === 'keys' ? 66 : style === 'guitar' ? 70 : style === 'piano' ? 60 : 72
+  const bpm = style === 'jazz' ? 84 : style === 'keys' ? 66 : style === 'guitar' ? 70 : style === 'piano' ? 60 : style === 'fireside' ? 64 : 72
   const beat = 60 / bpm, bar = beat * 4, len = Math.ceil(bar * bars * sr)
   const L = new Float32Array(len), Rt = new Float32Array(len)
   const chordBus = new Float32Array(len), drumBus = new Float32Array(len)
@@ -177,6 +182,12 @@ export function* renderLofi(style: LofiStyle, sr: number, bars = 8, seed = Math.
   for (let i = 0; i < len; i++) { tail[i] = chordBus[i] + (i >= d1 ? tail[i - d1] * f1 : 0) + (i >= d2 ? tail[i - d2] * f2 : 0); if ((i & 8191) === 0) yield }
   // Texture: vinyl crackle and hiss for all; soft rain for keys
   let crack = 0, rain1 = 0, rain2 = 0, dl = 0, dr = 0, lpL = 0, lpR = 0
+  // fireside: soft crackles that gather and settle, and a quiet wind that slowly swells
+  const fire = style === 'fireside'
+  let fc = 0, fh = 0, fhx = 0, wLow = 0, wBand = 0
+  const fcK = Math.exp(-1 / (sr * 0.0009)), fhA = Math.exp(-2 * Math.PI * 1200 / sr), wk = (f: number) => 2 * Math.sin(Math.PI * f / sr)
+  const swells = Array.from({ length: 16 }, () => R())
+  const swell = (t: number) => { const x = t / 9, i = Math.floor(x), f = x - i, a = swells[i % 16], b = swells[(i + 1) % 16]; return a + (b - a) * (f * f * (3 - 2 * f)) }
   const cut = style === 'keys' ? 0.42 : style === 'piano' ? 0.36 : 0.55 // gentle low-pass for warmth
   let peak = 0
   for (let i = 0; i < len; i++) {
@@ -184,13 +195,22 @@ export function* renderLofi(style: LofiStyle, sr: number, bars = 8, seed = Math.
     if (R() < 0.00004) crack = 0.2 + R() * 0.25
     crack *= 0.94
     rain1 = 0.985 * rain1 + 0.015 * w; rain2 = 0.85 * rain2 + 0.15 * rain1
-    const tex = w * crack * 0.06 + w * 0.004 + (style === 'keys' ? rain2 * 0.4 : 0)
+    let tex = w * crack * 0.06 + w * 0.004 + (style === 'keys' ? rain2 * 0.4 : 0)
+    if (fire) {
+      const t = i / sr, sw = swell(t)
+      if (R() < (1.5 + 14 * sw * sw) / sr) fc += 0.2 + R() ** 3 * 0.8
+      fc *= fcK
+      const cr = w * fc; fh = fhA * (fh + cr - fhx); fhx = cr
+      const k = wk(300 + 180 * sw); wLow += k * wBand; wBand += k * (w - wLow - 0.2 * wBand)
+      tex = w * 0.003 + wBand * (0.01 + 0.012 * sw)
+    }
+    const crackle = fire ? fh * 0.22 : 0 // added after the warmth filter so the crackles stay crisp
     // drums: soft low-pass, a little lower in the mix
-    dl = 0.6 * dl + 0.4 * drumBus[i]; dr = dl
+    dl = 0.6 * dl + 0.4 * drumBus[i] * (fire ? 0.55 : 1); dr = dl
     const wet = big ? 0.24 : 0.16
     let l = L[i] + tail[i] * wet + dl * 0.9 + tex, r = Rt[i] + (i > 400 ? tail[i - 400] : 0) * wet + dr * 0.9 + tex
     lpL += cut * (l - lpL); lpR += cut * (r - lpR)
-    l = Math.tanh(lpL * 1.3) / 1.3; r = Math.tanh(lpR * 1.3) / 1.3
+    l = Math.tanh((lpL + crackle) * 1.3) / 1.3; r = Math.tanh((lpR + crackle * 0.8) * 1.3) / 1.3
     L[i] = l; Rt[i] = r
     peak = Math.max(peak, Math.abs(l), Math.abs(r))
     if ((i & 8191) === 0) yield

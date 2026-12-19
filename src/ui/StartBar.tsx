@@ -20,7 +20,7 @@ type Tile = { label: string; Icon: () => React.JSX.Element; act: () => void }
  * Start a focus block, or open More: a sheet with quick sessions and every other action.
  * With phone navigation set to "Start + More", the sheet also holds Insights, Browse and Settings.
  */
-const SOUNDS: [Ambient, string][] = [['off', 'Off'], ['lofi', 'Lo-fi beats'], ['piano', 'Ambient piano'], ['rain', 'Rainstorm'], ['brown', 'Brown noise']]
+const SOUNDS: [Ambient, string][] = [['off', 'Off'], ['lofi', 'Lo-fi beats'], ['piano', 'Ambient piano'], ['fireside', 'Fireside lo-fi'], ['rain', 'Rainstorm'], ['brown', 'Brown noise']]
 
 export default function StartBar({ settings, onStart, inline = false, onAmbient }: { settings: Settings; onStart: () => void; inline?: boolean; onAmbient?: (a: Ambient) => void }) {
   // Choosing a sound plays a 6-second preview; it then plays during focus blocks.

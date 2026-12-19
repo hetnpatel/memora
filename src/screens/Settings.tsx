@@ -95,8 +95,8 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
         </label>
         <label className="row" style={{ justifyContent: 'space-between' }}>
           <span>Focus sound</span>
-          <select value={s.ambient} onChange={(e) => update({ ambient: e.target.value as Settings['ambient'] })} className="select" style={{ width: fit({ off: 'Off', brown: 'Brown noise', rain: 'Rainstorm', lofi: 'Lo-fi beats', piano: 'Ambient piano' }[s.ambient]) }}>
-            <option value="off">Off</option><option value="brown">Brown noise</option><option value="rain">Rainstorm</option><option value="lofi">Lo-fi beats</option><option value="piano">Ambient piano</option>
+          <select value={s.ambient} onChange={(e) => update({ ambient: e.target.value as Settings['ambient'] })} className="select" style={{ width: fit({ off: 'Off', brown: 'Brown noise', rain: 'Rainstorm', lofi: 'Lo-fi beats', piano: 'Ambient piano', fireside: 'Fireside lo-fi' }[s.ambient]) }}>
+            <option value="off">Off</option><option value="brown">Brown noise</option><option value="rain">Rainstorm</option><option value="lofi">Lo-fi beats</option><option value="piano">Ambient piano</option><option value="fireside">Fireside lo-fi</option>
           </select>
         </label>
         <label className="row" style={{ justifyContent: 'space-between' }}>

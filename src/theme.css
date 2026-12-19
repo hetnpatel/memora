@@ -178,12 +178,9 @@ input[type='date']::-webkit-calendar-picker-indicator { opacity: 1; cursor: poin
 .swatch { width: 18px; height: 18px; border-radius: 50%; flex: none; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.7), 0 0 0 1px rgba(0,0,0,.08); }
 
 /* Study bar takes the color of your last grade */
-.grade-bar { --bar: var(--primary); }
-.grade-bar span { transition: background .45s ease, box-shadow .45s ease; }
-.grade-bar[data-grade='1'] { --bar: #E5484D; } .grade-bar[data-grade='2'] { --bar: #F59E0B; }
-.grade-bar[data-grade='3'] { --bar: #30A46C; } .grade-bar[data-grade='4'] { --bar: #3E8EF7; }
-.grade-bar[data-grade] span:not(.hatch) { box-shadow: 0 0 0 0 transparent; }
-.grade-bar .hatch { background: repeating-linear-gradient(135deg, var(--bar) 0 6px, transparent 6px 11px) !important; }
+.time-bar { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--line) 85%, transparent); overflow: hidden; flex: none; }
+.time-bar span { display: block; height: 100%; border-radius: 3px; background: var(--text); transition: width 1s linear; }
+@media (prefers-reduced-motion: reduce) { .time-bar span { transition: none; } }
 
 /* Liquid glass: sheen across the top, and a glass bubble that slides between buttons */
 .split-pill::before { content: ''; position: absolute; inset: 0 10% auto; height: 48%; border-radius: 0 0 50% 50% / 0 0 100% 100%; background: linear-gradient(180deg, rgba(255,255,255,.24), transparent); pointer-events: none; }
@@ -674,7 +671,7 @@ button.side-me:hover { background: color-mix(in srgb, var(--card) 80%, transpare
 .up-next { display: none; }
 @media (min-width: 1280px) {
   .page.study { --rail: 300px; --gap: 40px; max-width: min(960px, calc(100vw - var(--rail) - var(--gap) - 96px)); margin-left: max(32px, calc((100vw - min(960px, calc(100vw - var(--rail) - var(--gap) - 96px)) - var(--rail) - var(--gap)) / 2)); margin-right: auto; }
-  .up-next { display: flex; flex-direction: column; gap: 20px; position: absolute; left: calc(100% + var(--gap)); width: var(--rail); box-sizing: border-box; animation: reveal .5s cubic-bezier(.2,.8,.2,1) both; }
+  .up-next { display: flex; flex-direction: column; gap: 20px; position: absolute; left: calc(100% - 18px + var(--gap)); width: var(--rail); box-sizing: border-box; animation: reveal .5s cubic-bezier(.2,.8,.2,1) both; }
   .un-tile { border-radius: 28px; padding: 24px; box-sizing: border-box; background: color-mix(in srgb, var(--card) 62%, transparent);
     -webkit-backdrop-filter: blur(20px) saturate(150%); backdrop-filter: blur(20px) saturate(150%);
     border: 1px solid color-mix(in srgb, #fff 55%, transparent); box-shadow: 0 20px 48px -30px rgba(16,24,40,.35), inset 0 1px 0 rgba(255,255,255,.6); }
@@ -697,3 +694,6 @@ button.side-me:hover { background: color-mix(in srgb, var(--card) 80%, transpare
   .un-sub { font-size: 12.5px; color: var(--muted); }
 }
 @media (min-width: 1280px) and (prefers-reduced-motion: reduce) { .up-next { animation: none; } .un-track span { transition: none; } }
+
+/* Laptop study: the toolbar and time bar run across both the card and the Up next column */
+@media (min-width: 1280px) { .page.study > .review-head, .page.study > .time-bar { width: calc(100% + var(--gap) + var(--rail)); box-sizing: border-box; } }
