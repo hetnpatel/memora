@@ -8,7 +8,7 @@ import { go, type Settings } from '../settings'
 import { IFlame, IPlus, IUp } from '../ui/Icons'
 import SplitPill from '../ui/SplitPill'
 import Milestone from '../ui/Milestone'
-import { CountUp } from '../ui/motion'
+import { CountUp, Num } from '../ui/motion'
 import SyncDot from '../ui/SyncDot'
 import { dayKey, kvGet, kvSet } from '../core/db'
 
@@ -95,7 +95,7 @@ export default function Today({ settings }: { settings: Settings; update?: (p: P
                 </div>
               )}
               <div className="row muted" style={{ justifyContent: 'space-between', fontSize: 14 }}>
-                <span>{s.due} {s.due === 1 ? 'review' : 'reviews'} due · {s.newLeft} new</span>
+                <span><Num value={s.due} /> {s.due === 1 ? 'review' : 'reviews'} due · <Num value={s.newLeft} /> new</span>
                 <span>{s.blocks} {s.blocks === 1 ? 'block' : 'blocks'}</span>
               </div>
               {settings.reviewLimit > 0 && s.dueAll > settings.reviewLimit && <span style={{ fontSize: 14, color: 'var(--on-soft)', background: 'var(--accent-soft)', borderRadius: 12, padding: '8px 10px' }}>Backlog: {s.dueAll} due, but your limit is {settings.reviewLimit} a day. Raise it or add a session to catch up.</span>}
@@ -124,7 +124,7 @@ function GoalRing({ done, goal }: { done: number; goal: number }) {
         <circle cx="23" cy="23" r={r} fill="none" stroke="var(--soft)" strokeWidth="4.5" />
         <circle cx="23" cy="23" r={r} fill="none" stroke={hit ? '#30A46C' : 'var(--accent)'} strokeWidth="4.5" strokeLinecap="round" strokeDasharray={`${c * p} ${c}`} transform="rotate(-90 23 23)" />
       </svg>
-      <span style={{ fontSize: 11, fontWeight: 600, lineHeight: 1, textAlign: 'center' }}>{hit ? '✓' : done}<br /><span className="muted" style={{ fontWeight: 400, fontSize: 9 }}>{hit ? '' : `/${goal}`}</span></span>
+      <span style={{ fontSize: 11, fontWeight: 600, lineHeight: 1, textAlign: 'center' }}>{hit ? '✓' : <Num value={done} />}<br /><span className="muted" style={{ fontWeight: 400, fontSize: 9 }}>{hit ? '' : `/${goal}`}</span></span>
     </span>
   )
 }

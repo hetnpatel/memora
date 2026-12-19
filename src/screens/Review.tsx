@@ -1,6 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { loadCard, type CardView } from '../core/cardview'
 import { scaleFor, setScale } from '../core/textscale'
+import { interleave } from '../core/scheduler'
+import { topicOf } from '../core/insights'
+import { Roll, SkeletonCard } from '../ui/motion'
+import type { Why } from '../core/db'
+import { LeechSheet, RelatedSheet } from './ReviewSheets'
 import type { CardRow, Rating } from '../core/db'
 import { usePomodoro } from '../core/pomodoro'
 import { buildQueue, grade, previewIntervals, undoRev } from '../core/scheduler'
@@ -10,7 +15,7 @@ import { db } from '../core/db'
 import { go, type Mode, type Settings } from '../settings'
 import { unsyncReview } from '../core/sync'
 import { drillKeys } from '../drill'
-import { IUndo, IX } from '../ui/Icons'
+import { ISearch, IUndo, IX } from '../ui/Icons'
 import { EmptyArt, TimerRing } from '../ui/motion'
 import { cue } from '../core/cues'
 import { dayKey, kvGet, kvSet } from '../core/db'
@@ -54,7 +59,8 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
   const refill = useCallback(async () => {
     if (q.get('drill')) { setQueue(((await db.cards.bulkGet(drillKeys())).filter(Boolean) as CardRow[]).filter((c) => c.due !== -1)); return }
     const s = await todayStats(settings.newPerDay, new Date(), { deck: settings.deck || undefined })
-    setQueue(await buildQueue(new Date(), { newLimit: s.newLeft, max: 500, burySiblings: settings.bury, reviewLimit: settings.reviewLimit || undefined, reviewsDoneToday: s.reviewsDoneToday, deck: settings.deck || undefined }))
+    const built = await buildQueue(new Date(), { newLimit: s.newLeft, max: 500, burySiblings: settings.bury, reviewLimit: settings.reviewLimit || undefined, reviewsDoneToday: s.reviewsDoneToday, deck: settings.deck || undefined })
+    setQueue(settings.mixTopics ? interleave(built, (c) => topicOf(c.tags) || c.deck) : built)
   }, [settings.newPerDay, q])
 
   useEffect(() => { refill(); pomo.dispatch({ type: 'start', now: Date.now() }); return () => { stopSpeech(); stopListening(); dispatchEvent(new Event('memora:session-end')) } }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -77,6 +83,11 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
   }, [queue])
 
   const ahead = useRef(new Map<string, Promise<CardView>>())
+  const [why, setWhy] = useState<{ id: number }>()
+  const [leech, setLeech] = useState<CardRow>()
+  const [related, setRelated] = useState(false)
+  useEffect(() => { if (!why) return; const t = setTimeout(() => setWhy(undefined), 6000); return () => clearTimeout(t) }, [why])
+  const tagWhy = (w: Why) => { if (why) db.revlog.update(why.id, { why: w }); setWhy(undefined) }
   const [scale, setScaleState] = useState(1)
   const applyScale = (deck: string) => { const v = scaleFor(deck); setScaleState(v); document.documentElement.style.setProperty('--card-scale', String(v)); dispatchEvent(new Event('memora:cardscale')) }
   const cycleScale = () => { const c = queue?.[0]; if (!c) return; const order = [1, 0.85, 0.7, 1.15], v = order[(order.indexOf(scale) + 1) % order.length]; setScale(c.deck, v); applyScale(c.deck) }
@@ -96,6 +107,11 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
       navigator.vibrate?.(8)
       pomo.dispatch({ type: 'record', rating: r, ms, tags: card.tags })
       setRatings((x) => [...x, r])
+      if (r === 1) {
+        setWhy({ id })
+        const after = await db.cards.get(c.key)
+        if (after && after.lapses >= 4 && after.lapses % 4 === 0) setLeech(after)
+      } else setWhy(undefined)
       const fresh = due - Date.now() < 10 * 60_000 ? await db.cards.get(c.key) : undefined
       setQueue((old) => [...(old ?? []).slice(1), ...(fresh ? [fresh] : [])])
       if (pomo.phase !== 'focus') setGraceDone(true)
@@ -143,8 +159,9 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
       <header className="row" style={{ justifyContent: 'space-between' }}>
         <button className="pill glass" aria-label="End session" onClick={() => go('/')}><IX /></button>
         <TimerRing progress={progress} label={timer} urgent={pomo.phase === 'focus' && pomo.remainingMs < 60_000} tint={blockTint(ratings)} />
-        <span className="pill glass" style={{ whiteSpace: 'nowrap' }}>{q.get('label') ? `${q.get('label')} · ` : ''}{queue?.length ?? '–'} left</span>
+        <span className="pill glass" style={{ whiteSpace: 'nowrap' }}>{q.get('label') ? `${q.get('label')} · ` : ''}{queue ? <Roll text={String(queue.length)} /> : '–'} left</span>
         <span className="row" style={{ gap: 6, flex: 'none' }}>
+          <button className="pill glass" aria-label="Related cards" title="Related cards" onClick={() => setRelated(true)} style={{ padding: '8px 11px' }}><ISearch /></button>
           <button className="pill glass" aria-label={`Text size for this deck: ${Math.round(scale * 100)}%`} title="Text size for this deck" onClick={cycleScale} style={{ fontWeight: 600, padding: '8px 11px' }}>Aa{scale !== 1 && <span style={{ fontSize: 12, fontWeight: 400, marginLeft: 4 }}>{Math.round(scale * 100)}%</span>}</button>
           <button className="pill glass" aria-label="Undo last grade" onClick={onUndo} style={{ padding: '8px 11px' }}><IUndo /></button>
         </span>
@@ -165,7 +182,17 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
         </section>
       ) : card ? (
         <Body key={`${card.key}:${seq}`} card={card} intervals={intervals} onGrade={onGrade} timer={timer} left={queue?.length ?? 0} />
-      ) : <p className="muted">Loading…</p>}
+      ) : <SkeletonCard />}
+      {why && (
+        <div className="why-bar glass" role="group" aria-label="Why did you miss it?">
+          <span className="muted" style={{ fontSize: 13, padding: '0 6px' }}>Why?</span>
+          <button onClick={() => tagWhy('unknown')}>Didn't know</button>
+          <button onClick={() => tagWhy('mixed')}>Mixed up</button>
+          <button onClick={() => tagWhy('careless')}>Careless</button>
+        </div>
+      )}
+      {leech && <LeechSheet row={leech} onClose={() => setLeech(undefined)} />}
+      {related && card && <RelatedSheet card={card} onClose={() => setRelated(false)} />}
     </main>
   )
 }

@@ -4,7 +4,9 @@ import type { AnkiPackage, Model, Note } from './anki'
 export type Rating = 1 | 2 | 3 | 4
 /** due: -1 suspended, 0 new, otherwise next review time (ms). */
 export type CardRow = { key: string; nid: number; ord: number; mid: string; deck: string; tags: string[]; due: number; fsrs?: string; reps: number; lapses: number; suspended?: boolean; newPos: number; flagged?: boolean; dueShift?: number; shiftFor?: number }
-export type RevRow = { id: number; cardKey: string; rating: Rating; ts: number; ms: number; source: 'anki' | 'app'; synced: 0 | 1; wasReview?: 1 }
+export type RevRow = { id: number; cardKey: string; rating: Rating; ts: number; ms: number; source: 'anki' | 'app'; synced: 0 | 1; wasReview?: 1; why?: Why }
+/** Why a card was missed, tagged right after pressing Again. Kept on this device only. */
+export type Why = 'careless' | 'unknown' | 'mixed'
 
 class StudyDB extends Dexie {
   notes!: Table<Note, number>

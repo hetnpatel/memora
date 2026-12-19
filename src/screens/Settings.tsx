@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { listDecks } from '../core/study'
 import { DEFAULTS, go, type Mode, type Palette, type Settings } from '../settings'
 import Stepper from '../ui/Stepper'
+import OfflinePanel from './OfflinePanel'
 
 /** Width that fits the chosen option, so the arrow sits right after the text. */
 const fit = (label: string) => `calc(${label.length * 0.6}em + 50px)`
@@ -50,6 +51,7 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
             ))}
           </div>
         </fieldset>
+        {toggle('Mix topics', s.mixTopics, (v) => update({ mixTopics: v }), 'Avoids long runs of one subject in a session')}
         <Stepper label="Daily goal (min)" value={s.goalMin} min={10} max={300} step={5} set={(n) => update({ goalMin: n })} />
         {num('Focus block (min)', s.focusMin, 5, 90, (n) => update({ focusMin: n }))}
         {num('Break (min)', s.breakMin, 1, 30, (n) => update({ breakMin: n }))}
@@ -85,6 +87,7 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
       <VoicePanel settings={s} update={update} />
       <ReminderPanel />
       <FsrsPanel />
+      <OfflinePanel />
       <ResetButton onReset={() => update({ ...DEFAULTS })} />
       <SyncPanel />
       <BuddiesPanel />

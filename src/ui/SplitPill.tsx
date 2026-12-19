@@ -61,35 +61,32 @@ export default function SplitPill({ settings, onStart }: { settings: Settings; o
   // shimmering as it travels, and morphing the icon it carries from the last button's into the next one's.
   const pill = useRef<HTMLDivElement>(null), glider = useRef<HTMLSpanElement>(null), downEl = useRef<HTMLElement | null>(null)
   const hot = useRef<HTMLElement | null>(null)
-  const sp = useRef({ x: 0, y: 0, w: 0, h: 0, vx: 0, vw: 0, tx: 0, ty: 0, tw: 0, th: 0, x0: 0, raf: 0, shown: false })
+  const sp = useRef({ x: 0, y: 0, w: 0, h: 0, fx: 0, fy: 0, fw: 0, fh: 0, tx: 0, ty: 0, tw: 0, th: 0, t0: 0, raf: 0, shown: false })
   const itemAt = (x: number, y: number) => (document.elementFromPoint(x, y) as HTMLElement | null)?.closest<HTMLElement>('[data-glide]') ?? null
   const icons = () => Array.from(glider.current?.querySelectorAll<HTMLElement>('.glide-ico') ?? [])
-  const frame = () => {
+  const DUR = 340
+  const ease = (k: number) => (k < 0.5 ? 4 * k * k * k : 1 - (-2 * k + 2) ** 3 / 2) // ease-in-out cubic: calm start and settle
+  const frame = (now: number) => {
     const s = sp.current, g = glider.current
     if (!g) return
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { s.x = s.tx; s.w = s.tw; s.vx = s.vw = 0 }
-    else { s.vx = (s.vx + (s.tx - s.x) * 0.085) * 0.78; s.x += s.vx; s.vw = (s.vw + (s.tw - s.w) * 0.085) * 0.78; s.w += s.vw }
-    s.y += (s.ty - s.y) * 0.25; s.h += (s.th - s.h) * 0.25
-    const spd = Math.min(1, Math.abs(s.vx) / 18)
-    const span = Math.abs(s.tx - s.x0), p = span < 1 ? 1 : Math.min(1, Math.max(0, 1 - Math.abs(s.tx - s.x) / span))
-    const e = p * p * (3 - 2 * p) // smoothstep so the morph eases in and out
-    g.style.transform = `translate3d(${s.x}px, ${s.y}px, 0) scale(${1 + spd * 0.08}, ${1 - spd * 0.06})`
+    const k = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : Math.min(1, (now - s.t0) / DUR), e = ease(k)
+    s.x = s.fx + (s.tx - s.fx) * e; s.y = s.fy + (s.ty - s.fy) * e; s.w = s.fw + (s.tw - s.fw) * e; s.h = s.fh + (s.th - s.fh) * e
+    g.style.transform = `translate3d(${s.x}px, ${s.y}px, 0)`
     g.style.width = `${s.w}px`; g.style.height = `${s.h}px`
-    g.style.setProperty('--spd', spd.toFixed(3)); g.style.setProperty('--sh', (e * 100).toFixed(1))
+    g.style.setProperty('--sh', (e * 100).toFixed(1)); g.style.setProperty('--spd', (Math.sin(Math.PI * k) * 0.5).toFixed(3))
     const [ia, ib] = icons()
     if (ia && ib) {
-      ia.style.opacity = String(1 - e); ia.style.transform = `translate3d(-50%, ${-2 - 4 * e}px, 0) scale(${1.14 - 0.5 * e}) rotate(${-14 * e}deg)`; ia.style.filter = `blur(${2.5 * e}px)`
-      ib.style.opacity = String(e); ib.style.transform = `translate3d(-50%, ${-2 + 4 * (1 - e)}px, 0) scale(${0.64 + 0.5 * e}) rotate(${14 * (1 - e)}deg)`; ib.style.filter = `blur(${2.5 * (1 - e)}px)`
+      ia.style.opacity = String(1 - e); ia.style.transform = `translate3d(-50%, -2px, 0) scale(${1.12 - 0.3 * e})`; ia.style.filter = `blur(${2 * e}px)`
+      ib.style.opacity = String(e); ib.style.transform = `translate3d(-50%, -2px, 0) scale(${0.82 + 0.3 * e})`; ib.style.filter = `blur(${2 * (1 - e)}px)`
     }
-    const done = Math.abs(s.tx - s.x) < 0.2 && Math.abs(s.vx) < 0.03 && Math.abs(s.tw - s.w) < 0.2 && Math.abs(s.vw) < 0.03 && Math.abs(s.th - s.h) < 0.2
-    s.raf = done ? 0 : requestAnimationFrame(frame)
+    s.raf = k < 1 ? requestAnimationFrame(frame) : 0
   }
   const moveTo = (el: HTMLElement | null) => {
     const p = pill.current, g = glider.current, s = sp.current
     if (!p || !g || !el || !p.contains(el)) return
     const a = p.getBoundingClientRect(), r = el.getBoundingClientRect()
-    s.tx = r.left - a.left; s.ty = r.top - a.top; s.tw = r.width; s.th = r.height
-    if (!s.shown) { s.x = s.tx; s.y = s.ty; s.w = s.tw; s.h = s.th; s.vx = s.vw = 0; s.shown = true; g.style.opacity = '1' }
+    const tx = r.left - a.left, ty = r.top - a.top
+    if (!s.shown) { s.x = tx; s.y = ty; s.w = r.width; s.h = r.height; s.shown = true; g.style.opacity = '1' }
     if (hot.current !== el) {
       const [ia, ib] = icons()
       ia.innerHTML = hot.current ? ib.innerHTML : ''; ia.style.top = ib.style.top
@@ -97,8 +94,9 @@ export default function SplitPill({ settings, onStart }: { settings: Settings; o
       ib.innerHTML = ico ? ico.outerHTML : ''
       if (ico) ib.style.top = `${ico.getBoundingClientRect().top - r.top}px`
       hot.current?.classList.remove('hot'); el.classList.add('hot'); hot.current = el
-      s.x0 = s.x
-    }
+      // Start the glide from wherever the bubble is right now, so a quick change of mind stays smooth.
+      Object.assign(s, { fx: s.x, fy: s.y, fw: s.w, fh: s.h, tx, ty, tw: r.width, th: r.height, t0: performance.now() })
+    } else Object.assign(s, { tx, ty, tw: r.width, th: r.height })
     p.classList.add('gliding')
     if (!s.raf) s.raf = requestAnimationFrame(frame)
   }

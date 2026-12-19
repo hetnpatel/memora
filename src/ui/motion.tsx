@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 export const reduced = () => typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
@@ -34,7 +34,7 @@ export function TimerRing({ progress, label, urgent, tint = 'var(--accent)' }: {
         <circle cx="18" cy="18" r={r} fill="none" stroke={tint} strokeWidth="3.5" strokeLinecap="round" strokeDasharray={`${c * p} ${c}`} transform="rotate(-90 18 18)" />
         <circle cx={18 + r * Math.cos(a)} cy={18 + r * Math.sin(a)} r="3.2" fill={tint} className="tip" />
       </svg>
-      <span style={{ fontVariantNumeric: 'tabular-nums', fontWeight: 500 }}>{label}</span>
+      <span style={{ fontWeight: 500 }}><Roll text={label} /></span>
     </span>
   )
 }
@@ -48,5 +48,54 @@ export function EmptyArt({ kind }: { kind: 'done' | 'search' | 'friends' }) {
       {kind === 'search' && <><circle cx="52" cy="42" r="22" {...s} /><path d="M68 58l18 18" {...s} strokeWidth={4} /><path d="M47 36a6 6 0 1110 5c-3 2-4 3-4 6M53 53v1" {...s} stroke="var(--accent)" /></>}
       {kind === 'friends' && <><circle cx="44" cy="40" r="12" {...s} /><circle cx="78" cy="40" r="12" {...s} stroke="var(--accent)" /><path d="M24 78c3-12 11-18 20-18s17 6 20 18M58 78c3-12 11-18 20-18s17 6 20 18" {...s} /></>}
     </svg>
+  )
+}
+
+/** A number that glides to its new value whenever it changes. */
+export function Num({ value, ms = 600 }: { value: number; ms?: number }) {
+  const prev = useRef(value)
+  const from = prev.current
+  useEffect(() => { prev.current = value }, [value])
+  return <CountUp from={from} to={value} ms={ms} />
+}
+
+/** Text whose changed digits roll in (timer, counts); unchanged characters stay still. */
+export function Roll({ text }: { text: string }) {
+  return <span className="roll" aria-label={text}>{text.split('').map((ch, i) => <span key={`${i}:${ch}`} aria-hidden="true" className={/\d/.test(ch) ? 'roll-d' : undefined}>{ch}</span>)}</span>
+}
+
+/** Tilts its card a few degrees toward the pointer, or with the phone's motion where the browser allows it. */
+export function Tilt({ children, style }: { children: React.ReactNode; style?: React.CSSProperties }) {
+  const el = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const d = el.current
+    if (!d || reduced()) return
+    let tx = 0, ty = 0, x = 0, y = 0, raf = 0
+    const loop = () => {
+      x += (tx - x) * 0.12; y += (ty - y) * 0.12
+      d.style.transform = `perspective(1100px) rotateX(${y.toFixed(2)}deg) rotateY(${x.toFixed(2)}deg)`
+      raf = Math.abs(tx - x) + Math.abs(ty - y) > 0.01 ? requestAnimationFrame(loop) : 0
+    }
+    const kick = () => { if (!raf) raf = requestAnimationFrame(loop) }
+    const move = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return
+      const r = d.getBoundingClientRect()
+      tx = ((e.clientX - r.left) / r.width - 0.5) * 6; ty = -((e.clientY - r.top) / r.height - 0.5) * 5; kick()
+    }
+    const leave = () => { tx = 0; ty = 0; kick() }
+    const orient = (e: DeviceOrientationEvent) => { if (e.gamma == null || e.beta == null) return; tx = Math.max(-4, Math.min(4, e.gamma / 8)); ty = Math.max(-4, Math.min(4, (45 - e.beta) / 10)); kick() }
+    d.addEventListener('pointermove', move); d.addEventListener('pointerleave', leave)
+    addEventListener('deviceorientation', orient)
+    return () => { cancelAnimationFrame(raf); d.removeEventListener('pointermove', move); d.removeEventListener('pointerleave', leave); removeEventListener('deviceorientation', orient) }
+  }, [])
+  return <div ref={el} style={{ flex: 1, minHeight: 0, display: 'flex', willChange: 'transform', ...style }}>{children}</div>
+}
+
+/** Placeholder card with a soft shimmer while the next card loads. */
+export function SkeletonCard() {
+  return (
+    <section className="card skeleton" aria-busy="true" aria-label="Loading card" style={{ flex: 1, borderRadius: 32, padding: 26, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
+      <span style={{ width: '72%', height: 26 }} /><span style={{ width: '58%', height: 26 }} /><span style={{ width: '40%', height: 26 }} />
+    </section>
   )
 }

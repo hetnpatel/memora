@@ -1,12 +1,12 @@
 import type React from 'react'
 import { useEffect, useState } from 'react'
-import { cramKeys, forecast, heatmap, leeches, mastery, timeSinks, topicKeys, unlockUWorld, weeklyTrend, type Mastery } from '../core/insights'
+import { cramKeys, forecast, heatmap, leeches, mastery, missReasons, timeSinks, topicKeys, unlockUWorld, weeklyTrend, type Mastery } from '../core/insights'
 import { startDrill } from '../drill'
 import { go, type Settings } from '../settings'
 import { IX } from '../ui/Icons'
 import { topicColor } from '../ui/topic'
 
-type Data = { m: Mastery[]; f: { day: string; count: number }[]; h: { day: string; count: number }[]; t: { weekStart: string; pct?: number }[]; leech: string[]; sinks: string[] }
+type Data = { m: Mastery[]; f: { day: string; count: number }[]; h: { day: string; count: number }[]; t: { weekStart: string; pct?: number }[]; leech: string[]; sinks: string[]; why: Awaited<ReturnType<typeof missReasons>> }
 
 const tone = (pct?: number): [string, string] =>
   pct === undefined ? ['var(--soft)', 'var(--text)'] : pct >= 85 ? ['var(--primary)', 'var(--on-primary)'] : pct >= 70 ? ['var(--accent)', '#111'] : ['var(--accent-soft)', 'var(--on-soft)']
@@ -24,8 +24,8 @@ export default function Insights({ settings }: { settings: Settings }) {
   useEffect(() => { if (d) requestAnimationFrame(() => setGrown(true)) }, [d])
   useEffect(() => {
     const now = new Date()
-    Promise.all([mastery(now), forecast(now), heatmap(now), weeklyTrend(now), leeches(), timeSinks(now)])
-      .then(([m, f, h, t, leech, sinks]) => setD({ m, f, h, t, leech, sinks }))
+    Promise.all([mastery(now), forecast(now), heatmap(now), weeklyTrend(now), leeches(), timeSinks(now), missReasons(now)])
+      .then(([m, f, h, t, leech, sinks, why]) => setD({ m, f, h, t, leech, sinks, why }))
   }, [])
   const days = settings.examDate ? Math.ceil((new Date(settings.examDate).getTime() - Date.now()) / 86_400_000) : undefined
   const maxF = Math.max(1, ...(d?.f.map((x) => x.count) ?? [1]))
@@ -65,6 +65,18 @@ export default function Insights({ settings }: { settings: Settings }) {
                 </div>
               )}
             </section>
+            {d.why.total > 0 && (
+              <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <span style={{ fontWeight: 500 }}>Why you miss <span className="muted" style={{ fontWeight: 400, fontSize: 14 }}>· last 30 days</span></span>
+                <div aria-hidden="true" style={{ display: 'flex', height: 12, borderRadius: 6, overflow: 'hidden', gap: 2 }}>
+                  {WHY.map(([k, , col]) => d.why[k] > 0 && <span key={k} style={{ flex: d.why[k], background: col }} />)}
+                </div>
+                <div className="row" style={{ flexWrap: 'wrap', gap: 12, fontSize: 14 }}>
+                  {WHY.map(([k, label, col]) => <span key={k} className="row" style={{ gap: 6 }}><span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 3, background: col }} />{label} {Math.round((d.why[k] / d.why.total) * 100)}%</span>)}
+                </div>
+                <p className="muted" style={{ margin: 0, fontSize: 13 }}>{whyTip(d.why)}</p>
+              </section>
+            )}
             <section className="grid2">
               <button className="card" style={{ textAlign: 'left' }} disabled={!d.leech.length} onClick={() => startDrill(d.leech, 'Leeches')}>
                 <span className="big" style={{ fontSize: 34 }}>{d.leech.length}</span><p className="muted" style={{ margin: '6px 0 0', fontSize: 14 }}>leeches · rescue</p>
@@ -116,4 +128,10 @@ export default function Insights({ settings }: { settings: Settings }) {
       )}
     </main>
   )
+}
+
+const WHY: ['unknown' | 'mixed' | 'careless', string, string][] = [['unknown', "Didn't know", '#E5484D'], ['mixed', 'Mixed up', '#F59E0B'], ['careless', 'Careless', '#3E8EF7']]
+function whyTip(w: { careless: number; unknown: number; mixed: number }) {
+  const top = (['unknown', 'mixed', 'careless'] as const).reduce((a, b) => (w[b] > w[a] ? b : a))
+  return top === 'unknown' ? 'Most misses are new gaps: a first-pass resource on those topics would pay off.' : top === 'mixed' ? 'Most misses are look-alikes: study confusable pairs side by side.' : 'Most misses are slips: slow down and read the whole question.'
 }

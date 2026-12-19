@@ -125,3 +125,10 @@ export async function unlockUWorld(text: string): Promise<string[]> {
   await db.cards.bulkPut(unlocked)
   return hits.map((c) => c.key)
 }
+
+/** Share of tagged misses by reason over the last 30 days. */
+export async function missReasons(now: Date): Promise<{ careless: number; unknown: number; mixed: number; total: number }> {
+  const out = { careless: 0, unknown: 0, mixed: 0, total: 0 }
+  await db.revlog.where('ts').aboveOrEqual(now.getTime() - 30 * 86_400_000).each((r) => { if (r.why) { out[r.why]++; out.total++ } })
+  return out
+}

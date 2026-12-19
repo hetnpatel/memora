@@ -3,6 +3,7 @@ import type { ModeProps } from '../Review'
 import type { Rating } from '../../core/db'
 import CardFrame from '../../ui/CardFrame'
 import ScribblePad from '../../ui/ScribblePad'
+import { Tilt } from '../../ui/motion'
 import { cue } from '../../core/cues'
 
 const BTN: [Rating, string, string, string][] = [
@@ -48,7 +49,7 @@ export default function Classic({ card, intervals, onGrade }: ModeProps) {
           transition: drag.current !== null ? 'none' : 'transform .32s cubic-bezier(.2,.9,.3,1), opacity .32s', opacity: fly ? 0 : 1 }}>
         {flipped && dx < -10 && <span className="swipe-hint l" style={{ opacity: Math.min(1, -dx / 90) }}>Again</span>}
         {flipped && dx > 10 && <span className="swipe-hint r" style={{ opacity: Math.min(1, dx / 90) }}>Good</span>}
-        <section key={flipped ? 'a' : 'q'} className={`card${flipped ? ' flip-in' : ''}`} style={{ flex: 1, minWidth: 0, borderRadius: 32, padding: 26, transformOrigin: 'center', display: 'flex' }}><CardFrame html={flipped ? card.a : card.q} css={card.css} fit /></section>
+        <Tilt><section key={flipped ? 'a' : 'q'} className={`card${flipped ? ' flip-in' : ''}`} style={{ flex: 1, minWidth: 0, borderRadius: 32, padding: 26, transformOrigin: 'center', display: 'flex' }}><CardFrame html={flipped ? card.a : card.q} css={card.css} fit /></section></Tilt>
       </div>
       {card.typeAnswer !== undefined && (
         <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

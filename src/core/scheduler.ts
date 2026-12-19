@@ -161,3 +161,18 @@ export async function previewIntervals(key: string, now = new Date()): Promise<R
   for (const r of [1, 2, 3, 4] as Rating[]) out[r] = fmtInterval(p[r as Grade].card.due.getTime() - now.getTime())
   return out
 }
+
+/**
+ * Breaks up long runs of one topic: walks the queue in order and, when the next card repeats the last topic,
+ * pulls forward the nearest card (within a few places) from a different topic. Due order is mostly kept.
+ */
+export function interleave<T>(rows: T[], key: (r: T) => string, window = 6): T[] {
+  const pool = rows.slice(), out: T[] = []
+  while (pool.length) {
+    const last = out.length ? key(out[out.length - 1]) : undefined
+    let i = pool.slice(0, window).findIndex((r) => key(r) !== last)
+    if (i < 0) i = 0
+    out.push(pool.splice(i, 1)[0])
+  }
+  return out
+}

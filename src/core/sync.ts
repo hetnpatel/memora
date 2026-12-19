@@ -59,7 +59,9 @@ export async function sync(): Promise<{ pushed: number; pulled: number }> {
     if (error) throw error
     if (!data?.length) break
     const rows: RevRow[] = (data as Remote[]).map((r) => ({ id: r.id, cardKey: r.card_key, rating: r.rating as RevRow['rating'], ts: r.ts, ms: r.ms, source: r.source === 'anki' ? 'anki' : 'app', synced: 1 }))
-    await db.revlog.bulkPut(rows)
+    // Keep miss reasons, which live only on this device.
+    const mine = await db.revlog.bulkGet(rows.map((r) => r.id))
+    await db.revlog.bulkPut(rows.map((r, i) => (mine[i]?.why ? { ...r, why: mine[i]!.why } : r)))
     rows.forEach((r) => touched.add(r.cardKey))
     pulled += rows.length
     since = (data as Remote[])[data.length - 1].seq

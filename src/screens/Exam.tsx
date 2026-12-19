@@ -6,6 +6,7 @@ import { examKeys } from '../core/study'
 import { startDrill } from '../drill'
 import { go } from '../settings'
 import CardFrame from '../ui/CardFrame'
+import { Tilt } from '../ui/motion'
 import { IX } from '../ui/Icons'
 
 const PER_CARD = 90_000
@@ -79,7 +80,7 @@ export default function Exam() {
         <span className="pill btn-primary">{Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}</span>
         <span className="pill btn-soft">{i + 1} / {keys.length}</span>
       </header>
-      <section key={c.key} className="card card-enter" style={{ flex: 1, minHeight: 0, borderRadius: 32, padding: 26, display: 'flex' }}><CardFrame html={c.q} css={c.css} fit /></section>
+      <Tilt><section key={c.key} className="card card-enter" style={{ flex: 1, minHeight: 0, borderRadius: 32, padding: 26, display: 'flex' }}><CardFrame html={c.q} css={c.css} fit /></section></Tilt>
       <p className="muted" style={{ margin: 0, textAlign: 'center', fontSize: 14 }}>Answer in your head, then mark it honestly</p>
       <div className="grid2">
         <button className="btn hatchg" style={{ minHeight: 68, color: 'var(--text)' }} onClick={() => mark(false)}>Didn't know</button>

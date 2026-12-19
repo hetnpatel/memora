@@ -11,3 +11,4 @@ export const IChart = () => <svg {...P}><path d="M4 20V10M10 20V4M16 20v-7M22 20
 export const IFlame = () => <svg {...P} width={16} height={16}><path d="M12 22c4 0 7-3 7-7 0-4-3-6-4-9-1 2-2 3-4 3 0-3-1-5-3-7 0 4-5 7-5 13 0 4 3 7 7 7z" /></svg>
 export const IOrbit = () => <svg {...P}><circle cx="12" cy="12" r="2.5" /><ellipse cx="12" cy="12" rx="10" ry="4.5" transform="rotate(-25 12 12)" /><circle cx="20" cy="8" r="1.6" /></svg>
 export const IPlus = () => <svg {...P}><path d="M12 5v14M5 12h14" /></svg>
+export const ISearch = () => <svg {...P}><circle cx="11" cy="11" r="6.5" /><path d="M20 20l-4.2-4.2" /></svg>
