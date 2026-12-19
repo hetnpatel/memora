@@ -337,16 +337,31 @@ h1, h2, .lh-headline { letter-spacing: -.03em; }
 .side-nav, .top-bar, .bottom-nav { display: none; }
 .nav-ico { display: grid; place-items: center; }
 
-/* Phone: bottom tab bar */
+/* ---------- Glass radio navigation (adapted from the glass radio control) ---------- */
+.glass-radio-group { --glass: rgba(255,255,255,.55); display: flex; position: relative; background: var(--glass); border-radius: 1rem; -webkit-backdrop-filter: blur(12px) saturate(160%); backdrop-filter: blur(12px) saturate(160%);
+  box-shadow: inset 1px 1px 4px rgba(255,255,255,.6), inset -1px -1px 6px rgba(0,0,0,.08), 0 4px 12px rgba(0,0,0,.12); overflow: hidden; width: fit-content; }
+[data-theme='dark'] .glass-radio-group { --glass: rgba(255,255,255,.06); box-shadow: inset 1px 1px 4px rgba(255,255,255,.2), inset -1px -1px 6px rgba(0,0,0,.3), 0 4px 12px rgba(0,0,0,.15); }
+.glass-radio-group label { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 80px; min-height: 44px; font-size: 14px; padding: .8rem 1.4rem; cursor: pointer; font-weight: 600; letter-spacing: .3px; color: var(--muted); position: relative; z-index: 2; transition: color .3s ease-in-out; -webkit-tap-highlight-color: transparent; }
+.glass-radio-group label:hover { color: var(--text); }
+.glass-radio-group input:checked + label { color: #111; }
+.glass-radio-group input:focus-visible + label { outline: 2px solid var(--text); outline-offset: -4px; border-radius: 1rem; }
+.glass-glider { position: absolute; top: 0; bottom: 0; left: 0; width: calc(100% / var(--n)); border-radius: 1rem; z-index: 1;
+  transform: translateX(calc(var(--i) * 100%));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 35%, transparent), var(--accent));
+  box-shadow: 0 0 18px color-mix(in srgb, var(--accent) 45%, transparent), 0 0 10px rgba(255,255,255,.4) inset;
+  transition: transform .5s cubic-bezier(.37, 1.95, .66, .56), background .4s ease-in-out, box-shadow .4s ease-in-out; }
+@media (prefers-reduced-motion: reduce) { .glass-glider { transition: background .2s, box-shadow .2s; } }
+
+
+
+/* Phone: floating glass tabs */
 @media (max-width: 699px) {
-  .bottom-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); background: var(--card); border-top: 1px solid var(--line); padding: 8px 6px max(8px, env(safe-area-inset-bottom)); box-shadow: 0 -8px 24px -18px rgba(16,24,40,.4); }
+  .bottom-nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 15; display: flex; justify-content: center; padding: 0 12px max(12px, env(safe-area-inset-bottom)); pointer-events: none; }
   .bottom-nav.phone-hidden { display: none; }
-  .bottom-link { display: flex; flex-direction: column; align-items: center; gap: 4px; min-height: 48px; color: var(--muted); text-decoration: none; font-size: 11.5px; font-weight: 500; -webkit-tap-highlight-color: transparent; }
-  .bottom-link .nav-ico { width: 56px; height: 30px; border-radius: 15px; transition: background .25s, color .25s, transform .25s cubic-bezier(.2,.9,.3,1.2); }
-  .bottom-link[aria-current='page'] { color: var(--text); font-weight: 600; }
-  .bottom-link[aria-current='page'] .nav-ico { background: var(--accent-soft); color: var(--on-soft); transform: scale(1.04); }
-  .bottom-link:active .nav-ico { transform: scale(.92); }
-  [data-nav='tabs'] .with-nav .page { padding-bottom: calc(92px + env(safe-area-inset-bottom)) !important; }
+  .bottom-nav .glass-radio-group { width: 100%; max-width: 520px; pointer-events: auto; border-radius: 22px; }
+  .bottom-nav .glass-radio-group label { flex-direction: column; gap: 3px; padding: 9px 4px; min-width: 0; font-size: 11px; }
+  .bottom-nav .glass-glider { border-radius: 22px; }
+  [data-nav='tabs'] .with-nav .page { padding-bottom: calc(96px + env(safe-area-inset-bottom)) !important; }
   [data-nav='tabs'] .with-nav .nav-close { display: none; }
 }
 
@@ -425,3 +440,5 @@ h1, h2, .lh-headline { letter-spacing: -.03em; }
 @keyframes idle-shimmer { from { background-position: 130% 0; } to { background-position: -130% 0; } }
 @media (prefers-reduced-motion: reduce) { [data-idle] .card::after, [data-idle] .lh-tile::after { animation: none; display: none; } .revealing .page, .revealing .side-nav, .revealing .top-bar, .revealing .bottom-nav { animation: none; } }
 .lh-mastery { min-height: 0; }
+
+.onboard-card h1.one-line { white-space: nowrap; font-size: clamp(17px, 5.6vw, 34px); }

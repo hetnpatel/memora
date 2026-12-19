@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { ChartNoAxesColumn, House, Search, Settings2 } from 'lucide-react'
 import { go, type Settings } from '../settings'
 import Logo from './Logo'
+import GlassTabs from './GlassTabs'
 import { keysBlocked } from './keys'
 
 export const TABS = [
@@ -31,7 +32,10 @@ export default function AppNav({ path, settings }: { path: string; settings: Set
         <nav className="side-links">{TABS.map((t) => link(t, path, 'side-link'))}</nav>
         {settings.name && <div className="side-me"><span className="avatar" aria-hidden="true">{initial}</span><span>{settings.name}</span></div>}
       </aside>
-      <nav className={`bottom-nav${settings.navStyle === 'sheet' ? ' phone-hidden' : ''}`} aria-label="Main">{TABS.map((t) => link(t, path, 'bottom-link'))}</nav>
+      <nav className={`bottom-nav${settings.navStyle === 'sheet' ? ' phone-hidden' : ''}`} aria-label="Main">
+        <GlassTabs label="Sections" value={TABS.find((t) => t.path === path)?.id ?? 'today'} onChange={(id) => go(TABS.find((t) => t.id === id)!.path)}
+          tabs={TABS.map((t) => ({ id: t.id, label: t.label, tint: 'var(--accent)', Icon: () => <t.Icon size={20} strokeWidth={1.9} aria-hidden="true" /> }))} />
+      </nav>
     </>
   )
 }
