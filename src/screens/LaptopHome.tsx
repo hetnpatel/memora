@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
-import { forecast, leeches, missReasons } from '../core/insights'
+import { forecast, leeches, mastery, missReasons, topicKeys, type Mastery } from '../core/insights'
 import { startDrill } from '../drill'
 import type { Settings } from '../settings'
 import StartBar from '../ui/StartBar'
 import { Num } from '../ui/motion'
 
 type Props = { settings: Settings; due: number; newLeft: number; minutes: number; blocks: number; streak: number; goalDone: number; daysToExam?: number; week: { label: string; on: boolean; today: boolean }[]; onStart: () => void }
-type Extra = { days: { label: string; count: number; today: boolean }[]; why: Awaited<ReturnType<typeof missReasons>>; leech: string[] }
+type Extra = { days: { label: string; count: number; today: boolean }[]; why: Awaited<ReturnType<typeof missReasons>>; leech: string[]; topics: Mastery[] }
 
 const WHY = { unknown: ['Mostly new gaps', 'Cover these topics once in a first-pass resource, then let reviews hold them.'], mixed: ['Mostly look-alikes', 'Study confusable pairs side by side, then mix them in a custom session.'], careless: ['Mostly slips', 'Slow down: read the whole question before you flip the card.'] } as const
 
@@ -15,8 +15,8 @@ export default function LaptopHome(p: Props) {
   const [x, setX] = useState<Extra>()
   useEffect(() => {
     const now = new Date()
-    Promise.all([forecast(now, 7), missReasons(now), leeches()]).then(([f, why, leech]) =>
-      setX({ days: f.map((d, i) => ({ label: i === 0 ? 'Today' : new Date(d.day + 'T12:00').toLocaleDateString(undefined, { weekday: 'short' }), count: d.count, today: i === 0 })), why, leech }))
+    Promise.all([forecast(now, 7), missReasons(now), leeches(), mastery(now)]).then(([f, why, leech, m]) =>
+      setX({ topics: m.filter((t) => t.pct !== undefined).sort((a, b) => b.reviews - a.reviews).slice(0, 6), days: f.map((d, i) => ({ label: i === 0 ? 'Today' : new Date(d.day + 'T12:00').toLocaleDateString(undefined, { weekday: 'short' }), count: d.count, today: i === 0 })), why, leech }))
   }, [])
   const work = p.due + p.newLeft
   const max = Math.max(1, ...(x?.days.map((d) => d.count) ?? [1]))
@@ -62,6 +62,26 @@ export default function LaptopHome(p: Props) {
             <div key={i} className={d.today ? 'today' : ''}><span className="mono" style={{ fontSize: 12, color: 'var(--muted)' }}>{d.count || ''}</span><i style={{ height: `${(d.count / max) * 100}%` }} /><small>{d.label}</small></div>
           ))}
         </div>
+      </section>
+
+      <section className="lh-tile lh-mastery">
+        <div className="row" style={{ justifyContent: 'space-between' }}>
+          <p className="lh-label">Topic mastery</p>
+          {x && x.topics.length > 0 && <button className="lh-link" onClick={async () => { const w = [...x.topics].sort((a, b) => (a.pct ?? 0) - (b.pct ?? 0))[0]; startDrill(await topicKeys(w.topic, new Date()), w.topic) }}>Drill weakest</button>}
+        </div>
+        {x && x.topics.length ? (
+          <ul className="lh-topics">
+            {x.topics.map((t) => (
+              <li key={t.topic}>
+                <button onClick={async () => startDrill(await topicKeys(t.topic, new Date()), t.topic)} aria-label={`${t.topic}: ${t.pct}% correct. Drill this topic`}>
+                  <span className="lh-topic-name">{t.topic}</span>
+                  <span className="lh-meter" aria-hidden="true"><i style={{ width: `${t.pct}%`, background: (t.pct ?? 0) >= 80 ? '#30A46C' : (t.pct ?? 0) >= 65 ? 'var(--accent)' : '#E5484D' }} /></span>
+                  <span className="lh-pct">{t.pct}%</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>Review a few cards and your topics show up here, from strongest to shakiest.</p>}
       </section>
 
       <section className="lh-tile">

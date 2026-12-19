@@ -26,8 +26,8 @@ export default function Today({ settings }: { settings: Settings; update?: (p: P
   const [goalDone, setGoalDone] = useState(0)
   useEffect(() => { minutesToday().then(setGoalDone) }, [])
   const [milestone, setMilestone] = useState<number>()
-  const [wide, setWide] = useState(() => matchMedia('(min-width: 900px)').matches)
-  useEffect(() => { const mq = matchMedia('(min-width: 900px)'); const on = () => setWide(mq.matches); mq.addEventListener('change', on); return () => mq.removeEventListener('change', on) }, [])
+  const [wide, setWide] = useState(() => matchMedia('(min-width: 700px)').matches)
+  useEffect(() => { const mq = matchMedia('(min-width: 700px)'); const on = () => setWide(mq.matches); mq.addEventListener('change', on); return () => mq.removeEventListener('change', on) }, [])
   const [prev, setPrev] = useState<{ streak: number; ripple: boolean; blocksDone: number }>()
   useEffect(() => {
     if (!s) return

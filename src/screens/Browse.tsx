@@ -13,7 +13,9 @@ const STATUS: Record<Hit['status'], string> = { new: 'New', review: 'Learning', 
 
 /** Find any card by text or tag; suspend, flag or edit it. */
 export default function Browse() {
-  const [q, setQ] = useState('')
+  const fromHash = () => new URLSearchParams(location.hash.split('?')[1] ?? '').get('q') ?? ''
+  const [q, setQ] = useState(fromHash)
+  useEffect(() => { const on = () => { const v = fromHash(); if (v) setQ(v) }; addEventListener('hashchange', on); return () => removeEventListener('hashchange', on) }, [])
   const [hits, setHits] = useState<Hit[]>()
   const [hist, setHist] = useState<{ key: string; rows: RevRow[] }>()
   const [edit, setEdit] = useState<{ nid: number; names: string[]; fields: string[] }>()

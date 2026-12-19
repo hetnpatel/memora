@@ -1,7 +1,7 @@
 import { lazy, Suspense } from 'react'
 import { useEffect } from 'react'
 import { useRoute, useSettings } from './settings'
-import AppNav, { NAV_PATHS } from './ui/AppNav'
+import AppNav, { NAV_PATHS, TopSearch } from './ui/AppNav'
 import { autoSync } from './core/sync'
 import { Splash } from './ui/motion'
 
@@ -27,7 +27,7 @@ export default function App() {
   }, [])
   useEffect(() => { document.documentElement.dataset.nav = settings.navStyle }, [settings.navStyle])
   const screen = pick()
-  return NAV_PATHS.includes(path) ? <div className="with-nav"><AppNav path={path} settings={settings} />{screen}</div> : screen
+  return NAV_PATHS.includes(path) ? <div className="with-nav"><AppNav path={path} settings={settings} /><div className="with-nav-main"><TopSearch key={path} path={path} />{screen}</div></div> : screen
   function pick() {
   if (path === '/review') return <Review settings={settings} q={q} update={update} />
   if (path === '/import') return <Suspense fallback={<p className="page muted">Loading…</p>}><Import /></Suspense>
