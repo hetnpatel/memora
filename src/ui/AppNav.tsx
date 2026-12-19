@@ -23,11 +23,11 @@ const link = (t: (typeof TABS)[number], cur: string, cls: string) => (
  * Laptop: a solid sidebar with the logo. iPad: a top bar with the logo, section links and search.
  * Phone: a bottom tab bar (hidden when phone navigation is set to "Start + More").
  */
-export default function AppNav({ path, settings }: { path: string; settings: Settings }) {
+export default function AppNav({ path, settings, menuOpen }: { path: string; settings: Settings; menuOpen: boolean }) {
   const initial = (settings.name || '').trim().charAt(0).toUpperCase()
   return (
     <>
-      <aside className="side-nav" aria-label="Main">
+      <aside id="side-nav" className="side-nav" aria-label="Main" inert={!menuOpen && matchMedia('(min-width: 1200px)').matches ? true : undefined}>
         <a href="#/" className="brand" onClick={(e) => { e.preventDefault(); go('/') }}><Logo size={34} /><span>Memora</span></a>
         <nav className="side-links">{TABS.map((t) => link(t, path, 'side-link'))}</nav>
         {settings.name && <div className="side-me"><span className="avatar" aria-hidden="true">{initial}</span><span>{settings.name}</span></div>}
@@ -41,7 +41,7 @@ export default function AppNav({ path, settings }: { path: string; settings: Set
 }
 
 /** iPad and laptop top bar: logo and links (iPad only), plus search for every card. Press / to jump to search. */
-export function TopBar({ path }: { path: string }) {
+export function TopBar({ path, menuOpen, onMenu }: { path: string; menuOpen: boolean; onMenu: () => void }) {
   const [q, setQ] = useState(() => (path === '/browse' ? new URLSearchParams(location.hash.split('?')[1] ?? '').get('q') ?? '' : ''))
   const box = useRef<HTMLInputElement>(null)
   useEffect(() => {
@@ -52,6 +52,7 @@ export function TopBar({ path }: { path: string }) {
   return (
     <header className="top-bar">
       <a href="#/" className="brand tb-only" onClick={(e) => { e.preventDefault(); go('/') }}><Logo size={30} /><span>Memora</span></a>
+      <button type="button" className="menu-toggle" aria-label={menuOpen ? 'Hide menu' : 'Show menu'} title={menuOpen ? 'Hide menu' : 'Menu'} aria-expanded={menuOpen} aria-controls="side-nav" onClick={onMenu}><Logo size={36} /></button>
       <nav className="top-links tb-only" aria-label="Main">{TABS.map((t) => link(t, path, 'top-link'))}</nav>
       <form className="top-search" role="search" onSubmit={(e) => { e.preventDefault(); if (q.trim()) go(`/browse?q=${encodeURIComponent(q.trim())}`) }}>
         <Search size={18} strokeWidth={2} aria-hidden="true" />

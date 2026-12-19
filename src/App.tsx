@@ -1,4 +1,4 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { useEffect } from 'react'
 import { useRoute, useSettings } from './settings'
 import AppNav, { NAV_PATHS, TopBar } from './ui/AppNav'
@@ -37,9 +37,12 @@ export default function App() {
     wake()
     return () => { clearTimeout(t); evs.forEach((e) => removeEventListener(e, wake)) }
   }, [])
+  // Laptop menu: hidden off the left edge until the logo is clicked; then it pushes the page right. Remembered.
+  const [menu, setMenu] = useState(() => { try { return localStorage.getItem('menu') === 'open' } catch { return false } })
+  useEffect(() => { document.documentElement.dataset.menu = menu ? 'open' : 'closed'; try { localStorage.setItem('menu', menu ? 'open' : 'closed') } catch { /* storage blocked */ } }, [menu])
   if (!settings.onboarded) return <><Splash /><Onboarding onDone={(name) => update({ name, onboarded: true })} /></>
   const screen = pick()
-  return <><Splash />{NAV_PATHS.includes(path) ? <div className="with-nav"><AppNav path={path} settings={settings} /><div className="with-nav-main"><TopBar key={path} path={path} />{screen}</div></div> : screen}</>
+  return <><Splash />{NAV_PATHS.includes(path) ? <div className="with-nav"><AppNav path={path} settings={settings} menuOpen={menu} /><div className="with-nav-main"><TopBar key={path} path={path} menuOpen={menu} onMenu={() => setMenu((m) => !m)} />{screen}</div></div> : screen}</>
   function pick() {
   if (path === '/review') return <Review settings={settings} q={q} update={update} />
   if (path === '/import') return <Suspense fallback={<p className="page muted">Loading…</p>}><Import /></Suspense>
