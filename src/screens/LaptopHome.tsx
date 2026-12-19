@@ -1,3 +1,4 @@
+import { weakSpotKeys } from '../core/study'
 import { useEffect, useState } from 'react'
 import { forecast, leeches, mastery, missReasons, topicKeys, type Mastery } from '../core/insights'
 import { startDrill } from '../drill'
@@ -5,7 +6,7 @@ import { go, type Settings } from '../settings'
 import StartBar from '../ui/StartBar'
 import { Num } from '../ui/motion'
 
-type Props = { onAmbient: (a: Settings['ambient']) => void; hello: string; empty: boolean; settings: Settings; due: number; newLeft: number; minutes: number; blocks: number; streak: number; goalDone: number; daysToExam?: number; week: { label: string; on: boolean; today: boolean }[]; onStart: () => void }
+type Props = { onAmbient: (a: Settings['ambient']) => void; hello: string; empty: boolean; settings: Settings; due: number; newLeft: number; minutes: number; blocks: number; streak: number; goalDone: number; daysToExam?: number; week: { label: string; on: boolean; frozen?: boolean; today: boolean }[]; pace?: { behind: boolean; daysLeft?: number; neededPerDay?: number }; onPace?: (n: number) => void; onStart: () => void }
 type Extra = { days: { label: string; count: number; today: boolean }[]; why: Awaited<ReturnType<typeof missReasons>>; leech: string[]; topics: Mastery[] }
 
 const WHY = { unknown: ['Mostly new gaps', 'Cover these topics once in a first-pass resource, then let reviews hold them.'], mixed: ['Mostly look-alikes', 'Study confusable pairs side by side, then mix them in a custom session.'], careless: ['Mostly slips', 'Slow down: read the whole question before you flip the card.'] } as const
@@ -30,7 +31,7 @@ export default function LaptopHome(p: Props) {
     <h1 className="lh-greeting">{p.hello}</h1>
     <div className="lh-grid">
       <section className="lh-tile lh-wide lh-hero">
-        <p className="lh-label">{date}{p.daysToExam !== undefined && p.daysToExam >= 0 ? ` · Exam in ${p.daysToExam} days` : ''}</p>
+        <p className="lh-label">{date}{p.daysToExam !== undefined && p.daysToExam >= 0 ? ` · Exam in ${p.daysToExam} days` : ''}{p.pace?.daysLeft !== undefined && (p.pace.behind ? <> · <button className="lh-pace" title="Set new cards per day so you finish before the exam" onClick={() => p.onPace?.(p.pace!.neededPerDay!)}>Behind pace: use {p.pace.neededPerDay} new/day</button></> : ' · On pace')}</p>
         <div>
           <h2 className="lh-headline">{p.empty ? 'Add your first cards' : !work ? 'You’re all caught up' : <>{p.due > 0 && <><Num value={p.due} /> {p.due === 1 ? 'review' : 'reviews'}</>}{p.due > 0 && p.newLeft > 0 && ' and '}{p.newLeft > 0 && <><Num value={p.newLeft} /> new {p.newLeft === 1 ? 'card' : 'cards'}</>}</>}</h2>
           <p style={{ margin: '10px 0 0', color: '#A3A7B1', fontSize: 16 }}>{p.empty ? 'Import an Anki deck with its history, or write your own cards.' : work ? `About ${p.minutes} minutes · ${p.blocks} focus ${p.blocks === 1 ? 'block' : 'blocks'}` : 'Nothing due. A quick session keeps the streak warm.'}</p>
@@ -47,7 +48,7 @@ export default function LaptopHome(p: Props) {
       <section className="lh-tile lh-streak">
         <p className="lh-label">Study streak</p>
         <div><span className="big"><Num value={p.streak} /></span><p style={{ margin: '4px 0 0', fontSize: 16 }}>{p.streak === 1 ? 'day in a row' : 'days in a row'}</p></div>
-        <div className="lh-dots" aria-label={`Studied ${p.week.filter((d) => d.on).length} of the last 7 days`}>{p.week.map((d, i) => <span key={i} className={d.on ? 'on' : ''} aria-hidden="true">{d.label}</span>)}</div>
+        <div className="lh-dots" aria-label={`Studied ${p.week.filter((d) => d.on).length} of the last 7 days`}>{p.week.map((d, i) => <span key={i} className={d.on ? 'on' : d.frozen ? 'frozen' : ''} title={d.frozen ? 'Streak freeze used' : undefined} aria-hidden="true">{d.frozen ? '❄' : d.label}</span>)}</div>
       </section>
 
       <section className="lh-tile" style={{ alignItems: 'center', justifyContent: 'center', textAlign: 'center' }}>
@@ -79,8 +80,8 @@ export default function LaptopHome(p: Props) {
         </div>
         {x && x.topics.length ? (
           <ul className="lh-topics">
-            {x.topics.map((t) => (
-              <li key={t.topic}>
+            {x.topics.map((t, i) => (
+              <li key={t.topic} style={{ '--i': i } as React.CSSProperties}>
                 <button onClick={async () => startDrill(await topicKeys(t.topic, new Date()), t.topic)} aria-label={`${t.topic}: ${t.pct}% correct. Drill this topic`}>
                   <span className="lh-topic-name">{t.topic}</span>
                   <span className="lh-meter" aria-hidden="true"><i className="mastery-fill" style={{ width: `${t.pct}%`, '--full': `${10000 / Math.max(1, t.pct ?? 1)}%` } as React.CSSProperties} /></span>
@@ -101,6 +102,7 @@ export default function LaptopHome(p: Props) {
               <span style={{ flex: x.why.unknown, background: '#E5484D' }} /><span style={{ flex: x.why.mixed, background: '#F59E0B' }} /><span style={{ flex: x.why.careless, background: '#3E8EF7' }} />
             </div>
             <p className="muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>{WHY[top][1]}</p>
+            {x.why.mixed > 0 && <button className="lh-link" style={{ alignSelf: 'flex-start' }} onClick={async () => { const k = await weakSpotKeys(); if (k.length) startDrill(k, 'Weak spots', 10) }}>Practice weak spots · 10 min</button>}
           </>
         ) : <p className="muted" style={{ margin: 0, fontSize: 14, lineHeight: 1.5 }}>After you press Again, tap a reason. Patterns show up here.</p>}
       </section>

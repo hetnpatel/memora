@@ -17,6 +17,17 @@ export async function customKeys(o: CustomOpts): Promise<string[]> {
   return filterCustom(await db.cards.toArray(), o, o.missedDays ? await missedSince(o.missedDays) : undefined)
 }
 
+/**
+ * Weak spots: cards you tagged "Confused it" recently, grouped by topic (then deck) so look-alike
+ * facts come up side by side and you can compare them. Suspended cards are left out.
+ */
+export async function weakSpotKeys(days = 30, limit = 60): Promise<string[]> {
+  const since = Date.now() - days * D
+  const keys = new Set((await db.revlog.where('ts').above(since).filter((r) => r.why === 'mixed').toArray()).map((r) => r.cardKey))
+  const rows = ((await db.cards.bulkGet([...keys])).filter(Boolean) as CardRow[]).filter((c) => c.due !== -1)
+  return rows.sort((a, b) => topicOf(a.tags).localeCompare(topicOf(b.tags)) || a.deck.localeCompare(b.deck) || a.nid - b.nid).slice(0, limit).map((c) => c.key)
+}
+
 export async function listDecks(): Promise<{ deck: string; cards: number }[]> {
   const by = new Map<string, number>()
   await db.cards.each((c) => { if (c.due !== -1) by.set(c.deck, (by.get(c.deck) ?? 0) + 1) })

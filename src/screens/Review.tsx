@@ -1,12 +1,14 @@
+import { topicColor } from '../ui/topic'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { X } from 'lucide-react'
 import { loadCard, type CardView } from '../core/cardview'
-import { scaleFor, setScale } from '../core/textscale'
+import { scaleFor, setScale, faceFor, setFace, type Face } from '../core/textscale'
 import { interleave } from '../core/scheduler'
 import { topicOf } from '../core/insights'
 import { Roll, SkeletonCard } from '../ui/motion'
 import { BookOpen, FastForward, Flag, Focus, Shuffle } from 'lucide-react'
-import SoundButton from '../ui/SoundButton'
+import SoundButton, { SOUND_ORDER } from '../ui/SoundButton'
+import { keysBlocked } from '../ui/keys'
 import type { Why } from '../core/db'
 import { LeechSheet, RelatedSheet } from './ReviewSheets'
 import type { CardRow, Rating } from '../core/db'
@@ -19,7 +21,7 @@ import { go, type Mode, type Settings } from '../settings'
 import { unsyncReview } from '../core/sync'
 import { drillKeys } from '../drill'
 import { ISearch, IUndo, IX } from '../ui/Icons'
-import { EmptyArt, TimerRing } from '../ui/motion'
+import { CalmScene, TimerRing } from '../ui/motion'
 import { cue } from '../core/cues'
 import { dayKey, kvGet, kvSet } from '../core/db'
 import Glance from './modes/Glance'
@@ -106,7 +108,12 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
   useEffect(() => { if (!why) return; const t = setTimeout(() => setWhy(undefined), 9000); return () => clearTimeout(t) }, [why])
   const tagWhy = (w: Why) => { if (why) db.revlog.update(why.id, { why: w }); setWhy(undefined) }
   const [scale, setScaleState] = useState(1)
-  const applyScale = (deck: string) => { const v = scaleFor(deck); setScaleState(v); document.documentElement.style.setProperty('--card-scale', String(v)); dispatchEvent(new Event('memora:cardscale')) }
+  const [face, setFaceState] = useState<Face>('clean')
+  const applyScale = (deck: string) => { const v = scaleFor(deck), f = faceFor(deck); setScaleState(v); setFaceState(f); document.documentElement.style.setProperty('--card-scale', String(v)); document.documentElement.dataset.cardFace = f; dispatchEvent(new Event('memora:cardscale')) }
+  const [textOpen, setTextOpen] = useState(false)
+  const pickText = (o: { size?: number; face?: Face }) => { const c = queue?.[0]; if (!c) return; if (o.size !== undefined) setScale(c.deck, o.size); if (o.face) setFace(c.deck, o.face); applyScale(c.deck) }
+  useEffect(() => { if (!textOpen) return; const away = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest('.text-btn')) setTextOpen(false) }; addEventListener('pointerdown', away); return () => removeEventListener('pointerdown', away) }, [textOpen])
+  useEffect(() => () => { delete document.documentElement.dataset.cardFace }, [])
   const cycleScale = () => { const c = queue?.[0]; if (!c) return; const order = [1, 0.85, 0.7, 1.15], v = order[(order.indexOf(scale) + 1) % order.length]; setScale(c.deck, v); applyScale(c.deck) }
   const onGrade = useCallback(async (r: Rating) => {
     const c = queue?.[0]
@@ -158,6 +165,9 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
   const progress = pomo.endsAt ? 1 - pomo.remainingMs / (min * 60_000) : 0
 
   const left = queue?.length ?? 0
+  // once the block's time is up the bar stays full and glows once while you finish the card in hand
+  const blockDone = pomo.phase !== 'focus' && !!pomo.endsAt
+  const barP = blockDone ? 1 : progress
   const finishing = pomo.phase !== 'focus' && !!card && left > 0 && !graceDone
   if (pomo.phase !== 'focus' && pomo.endsAt && !finishing && !(overtime && left > 0)) {
     return <BreakRecap ambient={settings.ambient} setAmbient={(a) => update({ ambient: a })} pomo={pomo} short={min < settings.focusMin} timer={timer} left={left <= 5 ? left : 0} onFinish={() => setOvertime(true)} onNext={() => pomo.dispatch({ type: pomo.phase === 'break' ? 'skip' : 'start', now: Date.now() })} />
@@ -169,9 +179,40 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
   const acc = ratings.length ? Math.round((100 * ratings.filter((x) => x > 1).length) / ratings.length) : undefined
   const flagged = cur ? (flags[cur.key] ?? !!cur.flagged) : false
   const toggleFlag = () => { if (!cur) return; const v = !flagged; setFlags((f) => ({ ...f, [cur.key]: v })); db.cards.update(cur.key, { flagged: v }) }
+  // Keyboard-first study on laptop. Grading keys (Space, 1–4) live in each mode; these are the extras.
+  const [help, setHelp] = useState(false)
+  const nextSound = () => { const i = SOUND_ORDER.findIndex(([id]) => id === settings.ambient); update({ ambient: SOUND_ORDER[(i + 1) % SOUND_ORDER.length][0] }) }
+  const keyRef = useRef<(e: KeyboardEvent) => void>(undefined)
+  keyRef.current = (e) => {
+    if (help && (e.key === 'Escape' || e.key === '?')) { e.preventDefault(); setHelp(false); return }
+    if (keysBlocked(e) || (e.target as HTMLElement)?.tagName === 'INPUT') return
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); onUndo(); return }
+    if (e.metaKey || e.ctrlKey || e.altKey) return
+    const k = e.key.toLowerCase()
+    if (e.key === '?') { e.preventDefault(); setHelp(true) }
+    else if (k === 'f') toggleFlag()
+    else if (k === 'm') nextSound()
+    else if (k === '.') update({ studyFocus: !settings.studyFocus })
+    else if (k === 'a') cycleScale()
+    else if (k === 'r' && card) setRelated(true)
+    else if (k === 'u') onUndo()
+  }
+  useEffect(() => { const h = (e: KeyboardEvent) => keyRef.current?.(e); addEventListener('keydown', h); return () => removeEventListener('keydown', h) }, [])
+  // Magnetic toolbar on laptop: the button under the cursor leans toward it by a few pixels
+  const fine = typeof matchMedia !== 'undefined' && matchMedia('(hover: hover) and (pointer: fine)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches
+  const lastMag = useRef<HTMLElement | null>(null)
+  const unmagnet = () => { lastMag.current?.style.removeProperty('--mx'); lastMag.current?.style.removeProperty('--my'); lastMag.current = null }
+  const magnet = (e: React.PointerEvent) => {
+    if (!fine) return
+    const b = (e.target as HTMLElement).closest<HTMLElement>('.review-head .pill')
+    if (b !== lastMag.current) unmagnet()
+    if (!b) return
+    const r = b.getBoundingClientRect(), dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2)
+    b.style.setProperty('--mx', `${Math.max(-4, Math.min(4, dx * 0.18))}px`); b.style.setProperty('--my', `${Math.max(-3, Math.min(3, dy * 0.22))}px`); lastMag.current = b
+  }
   const Body = mode === 'audio' ? Audio : mode === 'classic' ? Classic : Glance
   return (
-    <main className={`page study${settings.studyFocus ? ' focus-mode' : ''}`} style={{ height: '100%', position: 'relative' }}>
+    <main className={`page study${settings.studyFocus ? ' focus-mode' : ''}`} style={{ height: '100%', position: 'relative', ['--topic-color' as string]: topic ? topicColor(topic) : undefined }}>
       {pomo.phase === 'focus' && <div className="ambience" aria-hidden="true" />}
       {pomo.phase === 'focus' && !dismissed && shouldSuggestBreak(ratings, min * 60_000 - pomo.remainingMs) && (
         <div className="card row" role="status" style={{ padding: '10px 12px', gap: 8, justifyContent: 'space-between', background: 'var(--accent-soft)', color: 'var(--on-soft)' }}>
@@ -180,7 +221,7 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
         </div>
       )}
       {pomo.phase !== 'focus' && <p className="pill" role="status" style={{ alignSelf: 'center', margin: 0, background: 'var(--accent-soft)', color: 'var(--on-soft)', fontSize: 14 }}>{overtime ? `Finishing the last ${left}` : 'Time’s up. Finish this card, then take your break.'}</p>}
-      <header className="row review-head">
+      <header className="row review-head" onPointerMove={magnet} onPointerLeave={unmagnet}>
         <button className="pill glass" aria-label="End session" onClick={() => go('/')}><IX /></button>
         <TimerRing progress={progress} label={timer} urgent={pomo.phase === 'focus' && pomo.remainingMs < 60_000} />
         {topic && <span className="tb-topic tb-extra" title={topic}><span>{deckName}</span><i aria-hidden="true" /><span>{topic}</span></span>}
@@ -189,22 +230,31 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
         <span className="pill glass" style={{ whiteSpace: 'nowrap' }}>{q.get('label') ? `${q.get('label')} · ` : ''}{queue ? <Roll text={String(queue.length)} /> : '–'}<span className="narrow-hide"> left</span></span>
         <span className="tb-div tb-extra" aria-hidden="true" />
         <span className="row tb-tools">
-          <span className="tb-extra"><SoundButton ambient={settings.ambient} volume={settings.volume} onAmbient={(a) => update({ ambient: a })} onVolume={(v) => update({ volume: v })} /></span>
+          <span className="tb-extra"><SoundButton playing={pomo.phase === 'focus'} ambient={settings.ambient} volume={settings.volume} onAmbient={(a) => update({ ambient: a })} onVolume={(v) => update({ volume: v })} /></span>
           <button className="pill glass tb-extra tb-wide" aria-label="Related cards" title="Related cards" onClick={() => setRelated(true)}><ISearch /></button>
-          <button className="pill glass tb-extra tb-aa" aria-label={`Text size for this deck: ${Math.round(scale * 100)}%`} title="Text size for this deck" onClick={cycleScale} style={{ fontWeight: 600 }}>Aa{scale !== 1 && <span style={{ fontSize: 12, fontWeight: 400, marginLeft: 4 }}>{Math.round(scale * 100)}%</span>}</button>
+          <span className="sound-btn text-btn tb-extra tb-aa">
+            <button className="pill glass" aria-expanded={textOpen} aria-label={`Text for this deck: ${Math.round(scale * 100)}%, ${face}`} title="Text size and style for this deck" onClick={() => setTextOpen(!textOpen)} style={{ fontWeight: 600 }}>Aa{scale !== 1 && <span style={{ fontSize: 12, fontWeight: 400, marginLeft: 4 }}>{Math.round(scale * 100)}%</span>}</button>
+            {textOpen && (
+              <span className="sound-pop text-pop" role="dialog" aria-label="Text for this deck">
+                <span className="sound-pop-head"><span>Text for this deck</span></span>
+                <span className="chips" role="group" aria-label="Size">{([[0.7, 'S'], [0.85, 'M'], [1, 'Auto'], [1.15, 'L']] as const).map(([v, l]) => <button key={v} aria-pressed={scale === v} onClick={() => pickText({ size: v })}>{l}</button>)}</span>
+                <span className="chips face-chips" role="group" aria-label="Style">{([['clean', 'Clean', "'Geist',sans-serif"], ['reading', 'Reading', "'Iowan Old Style',Charter,Georgia,serif"], ['compact', 'Compact', "'Geist',sans-serif"]] as const).map(([v, l, ff]) => <button key={v} aria-pressed={face === v} onClick={() => pickText({ face: v })}><b style={{ fontFamily: ff, letterSpacing: v === 'compact' ? '-.02em' : undefined }}>Ag</b>{l}</button>)}</span>
+              </span>
+            )}
+          </span>
           <button className="pill glass tb-wide" aria-pressed={settings.studyFocus} aria-label="Focus mode" title={settings.studyFocus ? 'Show everything' : 'Focus mode: hide extras'} onClick={() => update({ studyFocus: !settings.studyFocus })}><Focus size={18} strokeWidth={1.9} /></button>
           {queue?.[0] && <button className="pill glass tb-flag" aria-pressed={flagged} aria-label={flagged ? 'Remove flag' : 'Flag this card to edit later'} title={flagged ? 'Flagged for editing' : 'Flag for later'} onClick={toggleFlag}><Flag size={17} strokeWidth={1.9} fill={flagged ? 'currentColor' : 'none'} /></button>}
           <button className="pill glass" aria-label="Undo last grade" title="Undo" onClick={onUndo}><IUndo /></button>
         </span>
       </header>
       {queue?.[0] && <div className="study-meta phone-meta" aria-hidden="true"><span>{deckName}</span>{topic && <><i /> <span>{topic}</span></>}</div>}
-      <div className="time-bar" role="progressbar" aria-label="Time in this block" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(1, progress) * 100)}>
-        <span className="tb-fill" style={{ width: `${Math.min(1, Math.max(0, progress)) * 100}%` }} />
+      <div className={`time-bar${blockDone ? ' done' : ''}`} role="progressbar" aria-label={blockDone ? 'Block complete' : 'Time in this block'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(Math.min(1, barP) * 100)}>
+        <span className="tb-fill" style={{ width: `${Math.min(1, Math.max(0, barP)) * 100}%` }} />
         <i style={{ left: '25%' }} /><i style={{ left: '50%' }} /><i style={{ left: '75%' }} />
       </div>
       {queue && queue.length === 0 ? (
         <section className="card" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, textAlign: 'center' }}>
-          <EmptyArt kind="done" />
+          <CalmScene />
           <div aria-hidden="true" style={{ position: 'fixed', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>{Array.from({ length: 18 }, (_, i) => <span key={i} className="confetti" style={{ left: `${(i * 41) % 100}%`, background: ['var(--accent)', 'var(--accent-soft)', 'var(--primary)'][i % 3], animationDelay: `${(i % 6) * 80}ms` }} />)}</div>
           <span className="big" style={{ fontSize: 56 }}>All done</span>
           <p className="muted" style={{ margin: 0 }}>Nothing due right now. Come back later or raise your new-card limit.</p>
@@ -226,6 +276,16 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
         </aside>
       )}
       {leech && <LeechSheet row={leech} onClose={() => setLeech(undefined)} onChanged={(key, gone) => { ahead.current.delete(key); if (gone) setQueue((q) => q?.filter((x) => x.key !== key)) }} />}
+      {help && (
+        <div className="kb-scrim" onClick={() => setHelp(false)}>
+          <div className="kb-help" role="dialog" aria-modal="true" aria-label="Keyboard shortcuts" onClick={(e) => e.stopPropagation()}>
+            <header><span>Keyboard shortcuts</span><button className="why-skip" aria-label="Close" onClick={() => setHelp(false)}><IX /></button></header>
+            <dl>
+              {([['Space', 'Show answer, then Good'], ['1  2  3  4', 'Again · Hard · Good · Easy'], ['U  or  ⌘Z', 'Undo last grade'], ['F', 'Flag card for editing'], ['M', 'Next focus sound'], ['.', 'Focus mode on or off'], ['A', 'Text size for this deck'], ['R', 'Related cards'], ['?', 'Show or hide this list']] as const).map(([k, v]) => <div key={k}><dt>{k.split('  ').map((x, i) => <kbd key={i}>{x}</kbd>)}</dt><dd>{v}</dd></div>)}
+            </dl>
+          </div>
+        </div>
+      )}
       {related && card && <RelatedSheet card={card} onClose={() => setRelated(false)} />}
     </main>
   )

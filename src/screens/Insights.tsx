@@ -1,12 +1,13 @@
+import { CountUp } from '../ui/motion'
 import type React from 'react'
 import { useEffect, useState } from 'react'
-import { cramKeys, forecast, heatmap, leeches, mastery, missReasons, timeSinks, topicKeys, unlockUWorld, weeklyTrend, type Mastery } from '../core/insights'
+import { recall, cramKeys, forecast, heatmap, leeches, mastery, missReasons, timeSinks, topicKeys, unlockUWorld, weeklyTrend, type Mastery } from '../core/insights'
 import { startDrill } from '../drill'
 import { go, type Settings } from '../settings'
 import { IX } from '../ui/Icons'
 import { topicColor } from '../ui/topic'
 
-type Data = { m: Mastery[]; f: { day: string; count: number }[]; h: { day: string; count: number }[]; t: { weekStart: string; pct?: number }[]; leech: string[]; sinks: string[]; why: Awaited<ReturnType<typeof missReasons>> }
+type Data = { rc: Awaited<ReturnType<typeof recall>>; m: Mastery[]; f: { day: string; count: number }[]; h: { day: string; count: number }[]; t: { weekStart: string; pct?: number }[]; leech: string[]; sinks: string[]; why: Awaited<ReturnType<typeof missReasons>> }
 
 const H2 = ({ children, note }: { children: string; note?: string }) => (
   <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
@@ -22,8 +23,8 @@ export default function Insights({ settings }: { settings: Settings }) {
   useEffect(() => { if (d) requestAnimationFrame(() => setGrown(true)) }, [d])
   useEffect(() => {
     const now = new Date()
-    Promise.all([mastery(now), forecast(now), heatmap(now), weeklyTrend(now), leeches(), timeSinks(now), missReasons(now)])
-      .then(([m, f, h, t, leech, sinks, why]) => setD({ m, f, h, t, leech, sinks, why }))
+    Promise.all([mastery(now), forecast(now), heatmap(now), weeklyTrend(now), leeches(), timeSinks(now), missReasons(now), recall(now)])
+      .then(([m, f, h, t, leech, sinks, why, rc]) => setD({ m, f, h, t, leech, sinks, why, rc }))
   }, [])
   const days = settings.examDate ? Math.ceil((new Date(settings.examDate).getTime() - Date.now()) / 86_400_000) : undefined
   const maxF = Math.max(1, ...(d?.f.map((x) => x.count) ?? [1]))
@@ -42,19 +43,26 @@ export default function Insights({ settings }: { settings: Settings }) {
         <h1 style={{ margin: 0, fontSize: 34, fontWeight: 400, letterSpacing: '-.02em' }}>Insights</h1>
         <button className="pill btn-soft nav-close" aria-label="Close" onClick={() => go('/')}><IX /></button>
       </header>
-      {!d ? <p className="muted">Crunching your reviews…</p> : (
-        <div className="today-grid">
+      {!d ? <p className="muted">Crunching your reviews…</p> : (<>
+        <section className="ins-hero" aria-label="Recall this month">
+          <div>
+            <p className="lh-label" style={{ margin: 0 }}>Recall · last 30 days</p>
+            <p className="ins-big">{d.rc.pct === undefined ? '–' : <><CountUp from={0} to={d.rc.pct} /><span>%</span></>}</p>
+          </div>
+          <p className="ins-sub">{d.rc.pct === undefined ? 'Study for a few days and your monthly recall shows up here.' : <>Of {d.rc.reviews.toLocaleString()} {d.rc.reviews === 1 ? 'review' : 'reviews'}, you got {d.rc.pct}% right.{d.rc.prev !== undefined && <> {d.rc.pct >= d.rc.prev ? <span className="ins-up">Up {d.rc.pct - d.rc.prev} points</span> : <span className="ins-down">Down {d.rc.prev - d.rc.pct} points</span>} from the month before.</>}{days !== undefined && days >= 0 ? ` Exam in ${days} days.` : ''}</>}</p>
+        </section>
+        <div className="today-grid ins-quiet">
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 12, viewTransitionName: 'hero' } as React.CSSProperties}>
               <H2 note="Last 60 days · tap to drill">Mastery map</H2>
               {d.m.length === 0 ? <p className="muted" style={{ margin: 0 }}>Review a few cards and your topics will show up here.</p> : (
                 <div className="grid2">
-                  {d.m.slice(0, 12).map((t) => {
+                  {d.m.slice(0, 12).map((t, i) => {
                     const fg = 'var(--text)'
                     return (
                       <button key={t.topic} onClick={async () => startDrill(await topicKeys(t.topic, new Date()), t.topic)}
                         style={{ position: 'relative', overflow: 'hidden', background: 'var(--soft)', color: fg, borderRadius: 18, padding: '12px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, textAlign: 'left' }}>
-                        <span aria-hidden="true" className="mastery-fill" style={{ width: grown ? `${t.pct ?? 0}%` : 0, '--full': `${10000 / Math.max(1, t.pct ?? 1)}%` } as React.CSSProperties} />
+                        <span aria-hidden="true" className="mastery-fill" style={{ width: grown ? `${t.pct ?? 0}%` : 0, transitionDelay: `${i * 60}ms`, '--full': `${10000 / Math.max(1, t.pct ?? 1)}%` } as React.CSSProperties} />
                         <span style={{ position: 'relative', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 6 }}><span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', flex: 'none', background: topicColor(t.topic) }} />{t.topic}</span>
                         <span style={{ position: 'relative', fontVariantNumeric: 'tabular-nums' }}>{t.pct === undefined ? `${t.reviews} rev` : `${t.pct}%`}</span>
                       </button>
@@ -123,7 +131,7 @@ export default function Insights({ settings }: { settings: Settings }) {
             </section>
           </div>
         </div>
-      )}
+      </>)}
     </main>
   )
 }

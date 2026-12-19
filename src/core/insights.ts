@@ -75,6 +75,14 @@ export async function weeklyTrend(now: Date, weeks = 8): Promise<{ weekStart: st
   })
 }
 
+/** Share of reviews answered right in the last 30 days, and the same for the 30 days before. */
+export async function recall(now: Date): Promise<{ pct?: number; reviews: number; prev?: number }> {
+  const revs = await recent(now, 60), cut = now.getTime() - 30 * D
+  const pct = (rs: RevRow[]) => (rs.length ? Math.round((100 * rs.filter((r) => r.rating > 1).length) / rs.length) : undefined)
+  const cur = revs.filter((r) => r.ts > cut), old = revs.filter((r) => r.ts <= cut)
+  return { pct: pct(cur), reviews: cur.length, prev: pct(old) }
+}
+
 /** Cards forgotten 4 or more times (not suspended). */
 export const leeches = (): Promise<string[]> => db.cards.filter((c) => c.lapses >= 4 && c.due !== -1).primaryKeys()
 

@@ -20,11 +20,20 @@ const maxFit = () => (typeof innerWidth === 'undefined' ? 40 : innerWidth >= 900
 /**
  * fit: the frame fills its parent, text is centered both ways and sized as large as fits (refits on resize and image load).
  */
+const FACES = {
+  clean: { family: "'Geist',system-ui,sans-serif", lh: 1.4, fitLh: 1.3, ls: 'normal' },
+  reading: { family: "'Iowan Old Style','Charter','Palatino Linotype','Book Antiqua',Georgia,serif", lh: 1.55, fitLh: 1.45, ls: '.003em' },
+  compact: { family: "'Geist',system-ui,sans-serif", lh: 1.28, fitLh: 1.2, ls: '-.006em' },
+}
+
 export default function CardFrame({ html, css, fontSize = cardSize(), onAccent = false, fit = false }: { html: string; css: string; fontSize?: number; onAccent?: boolean; fit?: boolean }) {
   const ref = useRef<HTMLIFrameElement>(null)
   const [h, setH] = useState(40)
   const [, setFontTick] = useState(0)
   useEffect(() => { if (!geistData) geistReady.then(() => setFontTick(1)) }, [])
+  // rebuild when the deck's typeface preset changes
+  useEffect(() => { const on = () => setFontTick((t) => t + 1); addEventListener('memora:cardscale', on); return () => removeEventListener('memora:cardscale', on) }, [])
+  const face = FACES[document.documentElement.dataset.cardFace as keyof typeof FACES] ?? FACES.clean
   const dark = document.documentElement.dataset.theme === 'dark'
   const color = onAccent ? '#111' : cssVar('--text') || '#111'
   const doc = `<!doctype html><html><head><meta charset="utf-8">
@@ -37,7 +46,11 @@ img{max-width:100%;height:auto;border-radius:12px}.cloze-q{border-bottom:2px das
 .io-header{font-weight:600;margin-bottom:8px}.io-extra{margin-top:10px;font-size:.85em;opacity:.85}</style>
 <style>${css.replace(/<\/style/gi, '')}</style>
 ${fit ? '<style>html,body{height:100%}body{display:flex;align-items:center;justify-content:center}.fit{max-width:100%;max-height:100%;text-align:center;line-height:1.3}.fit img{max-height:55vh;width:auto}.fit hr{width:60%;margin:.6em auto;opacity:.3}.fit hr~*,.fit #answer~*,.fit #extra,.fit .extra{font-size:.7em;line-height:1.45}.fit *{position:static!important}html.over,html.over body{height:auto}html.over body{display:block}html.over .fit{max-height:none;padding:2px 0 12px}</style>' : ''}
-<style>.card{background:transparent!important;color:${color}!important;font-family:'Geist',system-ui,sans-serif!important;font-size:${fit ? 'var(--fs,32px)' : fontSize + 'px'}!important;margin:0!important;padding:0!important}
+<style>.card{background:transparent!important;color:${color}!important;font-family:${face.family}!important;font-size:${fit ? 'var(--fs,32px)' : fontSize + 'px'}!important;margin:0!important;padding:0!important;line-height:${face.lh}!important;letter-spacing:${face.ls}}
+.fit{line-height:${face.fitLh}!important}
+.fit .io-occ{position:relative!important}.fit .io-occ>div{position:absolute!important}
+hr,hr#answer{border:0!important;height:2px!important;opacity:1!important;background:linear-gradient(90deg,transparent,${cssVar('--accent') || '#FF9F1C'},transparent)!important;border-radius:2px;transform-origin:50% 50%;animation:hr-in .7s cubic-bezier(.2,.8,.2,1) both}
+@keyframes hr-in{from{transform:scaleX(0);opacity:0}to{transform:scaleX(1);opacity:1}}@media (prefers-reduced-motion:reduce){hr{animation:none}}
 .cloze{background:${onAccent ? 'rgba(255,255,255,.85)' : `color-mix(in srgb, ${cssVar('--accent')} 30%, transparent)`}!important;color:${onAccent ? '#111' : color}!important;box-shadow:inset 0 -2px 0 ${cssVar('--accent')};border-radius:6px;padding:0 4px;font-weight:600;-webkit-box-decoration-break:clone;box-decoration-break:clone}.cloze *{color:inherit!important;background:transparent!important}</style>
 </head><body class="card${dark ? ' nightMode night_mode' : ''}">${fit ? `<div class="fit">${html}</div>` : html}</body></html>`
 

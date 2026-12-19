@@ -9,6 +9,7 @@ import { Splash } from './ui/motion'
 const Import = lazy(() => import('./screens/Import'))
 const Insights = lazy(() => import('./screens/Insights'))
 const Browse = lazy(() => import('./screens/Browse'))
+const Occlusion = lazy(() => import('./screens/Occlusion'))
 const Custom = lazy(() => import('./screens/Custom'))
 const Exam = lazy(() => import('./screens/Exam'))
 const Guide = lazy(() => import('./screens/Guide'))
@@ -20,12 +21,12 @@ export default function App() {
   const [path, q] = useRoute()
   const [settings, update] = useSettings()
   useEffect(() => {
-    const h = new Date().getHours()
-    document.documentElement.dataset.daypart = h < 5 ? 'night' : h < 11 ? 'morning' : h < 17 ? 'day' : h < 21 ? 'evening' : 'night'
+    const daypart = () => { const h = new Date().getHours(); document.documentElement.dataset.daypart = h < 5 ? 'night' : h < 11 ? 'morning' : h < 17 ? 'day' : h < 21 ? 'evening' : 'night' }
+    daypart(); const dp = setInterval(daypart, 10 * 60_000)
     autoSync()
     const on = () => autoSync()
     addEventListener('online', on); addEventListener('memora:session-end', on)
-    return () => { removeEventListener('online', on); removeEventListener('memora:session-end', on) }
+    return () => { clearInterval(dp); removeEventListener('online', on); removeEventListener('memora:session-end', on) }
   }, [])
   useEffect(() => { document.documentElement.dataset.nav = settings.navStyle }, [settings.navStyle])
   // Idle for a minute: cards start to shimmer until the next touch, key or scroll.
@@ -50,6 +51,7 @@ export default function App() {
   if (path === '/insights') return <Suspense fallback={<p className="page muted">Loading…</p>}><Insights settings={settings} /></Suspense>
   if (path === '/custom') return <Suspense fallback={<p className="page muted">Loading…</p>}><Custom /></Suspense>
   if (path === '/exam') return <Suspense fallback={<p className="page muted">Loading…</p>}><Exam /></Suspense>
+  if (path === '/occlusion') return <Suspense fallback={<p className="page muted">Loading…</p>}><Occlusion /></Suspense>
   if (path === '/browse') return <Suspense fallback={<p className="page muted">Loading…</p>}><Browse /></Suspense>
   if (path === '/guide') return <Suspense fallback={<p className="page muted">Loading…</p>}><Guide /></Suspense>
   if (path === '/settings') return <SettingsScreen settings={settings} update={update} />

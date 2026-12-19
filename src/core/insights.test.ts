@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto'
 import { it, expect, beforeEach } from 'vitest'
 import { db, dayKey, kvSet, type CardRow, type RevRow } from './db'
 import { rebuildStates } from './scheduler'
-import { topicOf, forecast, heatmap, mastery, weeklyTrend, leeches, timeSinks, plan, pace, cramKeys, unlockUWorld } from './insights'
+import { topicOf, forecast, heatmap, mastery, weeklyTrend, recall, leeches, timeSinks, plan, pace, cramKeys, unlockUWorld } from './insights'
 
 const NOW = new Date(2026, 11, 17, 12)
 const D = 86_400_000
@@ -88,4 +88,11 @@ it('unlocks cards for missed UWorld questions', async () => {
   expect(keys.sort()).toEqual(['1:0', '3:0'])
   expect(await db.cards.get('1:0')).toMatchObject({ suspended: false, due: 0 })
   expect((await db.cards.get('2:0'))!.suspended).toBe(true)
+})
+
+it('sums up recall this month against the month before', async () => {
+  await db.revlog.bulkAdd([rev('1:0', 3, 2), rev('1:0', 3, 5), rev('1:0', 1, 9), rev('1:0', 4, 20), rev('2:0', 1, 40), rev('2:0', 3, 45)])
+  expect(await recall(NOW)).toEqual({ pct: 75, reviews: 4, prev: 50 })
+  await db.revlog.clear()
+  expect(await recall(NOW)).toEqual({ pct: undefined, reviews: 0, prev: undefined })
 })

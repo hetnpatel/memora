@@ -5,7 +5,10 @@ import { setAmbientVolume, type Ambient } from '../core/ambient'
 export const SOUND_ORDER: [Ambient, string][] = [['off', 'Off'], ['lofi', 'Lo-fi'], ['piano', 'Piano'], ['fireside', 'Fireside'], ['rain', 'Rain'], ['brown', 'Brown']]
 
 /** Toolbar sound control: tap to move to the next sound, press and hold (or right-click) for volume. */
-export default function SoundButton({ ambient, volume, onAmbient, onVolume }: { ambient: Ambient; volume: number; onAmbient: (a: Ambient) => void; onVolume: (v: number) => void }) {
+/** Tempo of each music sound, so the icon can pulse along; the others breathe slowly. */
+const BPM: Partial<Record<Ambient, number>> = { lofi: 72, piano: 60, fireside: 64 }
+
+export default function SoundButton({ ambient, volume, onAmbient, onVolume, playing = false }: { ambient: Ambient; volume: number; onAmbient: (a: Ambient) => void; onVolume: (v: number) => void; playing?: boolean }) {
   const [open, setOpen] = useState(false)
   const hold = useRef<ReturnType<typeof setTimeout>>(undefined), held = useRef(false), box = useRef<HTMLSpanElement>(null)
   useEffect(() => { setAmbientVolume(volume) }, [volume])
@@ -19,7 +22,7 @@ export default function SoundButton({ ambient, volume, onAmbient, onVolume }: { 
   const i = Math.max(0, SOUND_ORDER.findIndex(([id]) => id === ambient)), label = SOUND_ORDER[i][1]
   const next = () => onAmbient(SOUND_ORDER[(i + 1) % SOUND_ORDER.length][0])
   return (
-    <span className="sound-btn" ref={box}>
+    <span className={`sound-btn${playing && ambient !== 'off' ? ' playing' : ''}`} ref={box} style={{ ['--beat' as string]: `${BPM[ambient] ? 60 / BPM[ambient]! : 4}s` }}>
       <button className="pill glass" aria-label={`Focus sound: ${label}. Tap for the next sound, hold for volume`} title="Tap: next sound · Hold: volume"
         onPointerDown={() => { held.current = false; hold.current = setTimeout(() => { held.current = true; setOpen(true) }, 450) }}
         onPointerUp={() => clearTimeout(hold.current)} onPointerLeave={() => clearTimeout(hold.current)}

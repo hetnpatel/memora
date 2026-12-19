@@ -8,6 +8,7 @@ import { db } from '../core/db'
 import { go } from '../settings'
 import { IX } from '../ui/Icons'
 import { EmptyArt } from '../ui/motion'
+import FlagInbox from './FlagInbox'
 
 const STATUS: Record<Hit['status'], string> = { new: 'New', review: 'Learning', suspended: 'Suspended' }
 
@@ -19,6 +20,9 @@ export default function Browse() {
   const [hits, setHits] = useState<Hit[]>()
   const [hist, setHist] = useState<{ key: string; rows: RevRow[] }>()
   const [edit, setEdit] = useState<{ nid: number; names: string[]; fields: string[] }>()
+  const [tab, setTab] = useState<'search' | 'flagged'>(() => (location.hash.includes('flagged') ? 'flagged' : 'search'))
+  const [flagN, setFlagN] = useState<number>()
+  useEffect(() => { db.cards.filter((c) => !!c.flagged).count().then(setFlagN) }, [tab])
 
   const run = (text = q) => searchCards(text).then(setHits)
   useEffect(() => { const t = setTimeout(() => (q.trim() ? run() : setHits(undefined)), 250); return () => clearTimeout(t) }, [q]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -35,9 +39,14 @@ export default function Browse() {
         <h1 style={{ margin: 0, fontSize: 30, fontWeight: 400 }}>Browse</h1>
         <button className="pill btn-soft nav-close" aria-label="Close" onClick={() => go('/')}><IX /></button>
       </header>
+      <div className="seg" role="tablist" aria-label="Browse">
+        <button role="tab" aria-selected={tab === 'search'} onClick={() => setTab('search')}>Search</button>
+        <button role="tab" aria-selected={tab === 'flagged'} onClick={() => setTab('flagged')}>Flagged{flagN ? <span className="seg-n">{flagN}</span> : null}</button>
+      </div>
+      {tab === 'flagged' ? <FlagInbox onCount={setFlagN} /> : <>
       <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
         <span className="muted" style={{ fontSize: 13 }}>Search card text, or type tag:Renal or suspended</span>
-        <input type="search" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="loop of Henle"
+        <input type="search" autoFocus={tab === 'search'} value={q} onChange={(e) => setQ(e.target.value)} placeholder="loop of Henle"
           style={{ padding: '14px 16px', borderRadius: 18, border: '1px solid var(--line)', background: 'var(--card)', fontSize: 17 }} />
       </label>
       {hits && hits.length === 0 && <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: 24 }}><EmptyArt kind="search" /><p className="muted" style={{ margin: 0 }}>No cards match. Try fewer words or a tag.</p></div>}
@@ -65,6 +74,7 @@ export default function Browse() {
           </li>
         ))}
       </ul>
+      </>}
       {edit && (
         <div className="more-scrim" style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }} onClick={(e) => e.target === e.currentTarget && setEdit(undefined)}>
           <section role="dialog" aria-label="Edit note" className="card" style={{ width: '100%', maxWidth: 640, borderRadius: '28px 28px 0 0', padding: 22, display: 'flex', flexDirection: 'column', gap: 12, maxHeight: '85vh', overflow: 'auto' }}>

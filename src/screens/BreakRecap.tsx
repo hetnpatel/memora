@@ -33,7 +33,7 @@ export default function BreakRecap({ pomo, short, timer, onNext, left = 0, onFin
       )}
       {breathe && (
         <section className="card no-shimmer" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 16, minHeight: 240 }}>
-          <div className="orb" style={{ width: 150, height: 150, borderRadius: '50%', background: 'radial-gradient(circle, var(--accent), transparent 70%)', display: 'flex', alignItems: 'center', justifyContent: 'center', animation: 'breathe 5s ease-in-out infinite alternate' }}>
+          <div className="orb" style={{ width: 150, height: 150, borderRadius: '50%', background: 'radial-gradient(circle, var(--accent), transparent 70%)', display: 'flex', alignItems: 'center', justifyContent: 'center', animation: 'from-bar 1s cubic-bezier(.2,.8,.2,1) both, breathe 5s ease-in-out 1s infinite alternate' }}>
             <span style={{ fontWeight: 500 }}>Breathe</span>
           </div>
           <p className="muted" style={{ margin: 0, textAlign: 'center' }}>{onBreak ? breakPrompt(blockNo) : 'Break’s over. Start the next block when you’re ready.'}</p>

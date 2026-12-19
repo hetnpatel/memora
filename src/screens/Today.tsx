@@ -50,12 +50,14 @@ export default function Today({ settings, update }: { settings: Settings; update
   const hour = new Date().getHours()
   const hello = greeting(settings.name, hour)
   const st = s?.streak ?? 0
-  const studied = (ago: number) => (s?.doneToday ? ago < st : ago >= 1 && ago <= st)
-  const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return { label: d.toLocaleDateString(undefined, { weekday: 'narrow' }), on: studied(6 - i), today: i === 6 } })
+  // the streak covers its study days plus any forgiven (frozen) days
+  const span = st + (s?.frozen?.length ?? 0)
+  const studied = (ago: number) => (s?.doneToday ? ago < span : ago >= 1 && ago <= span)
+  const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); const frozen = !!s?.frozen?.includes(dayKey(d)); return { label: d.toLocaleDateString(undefined, { weekday: 'narrow' }), on: studied(6 - i) && !frozen, frozen, today: i === 6 } })
 
   if (wide && s) return (
     <main className="page lhome">
-      <LaptopHome onAmbient={(a) => update?.({ ambient: a })} hello={hello} empty={s.total === 0} settings={settings} due={s.due} newLeft={s.newLeft} minutes={s.minutes} blocks={s.blocks} streak={st} goalDone={goalDone} daysToExam={days} week={week.map((w) => ({ label: w.label, on: w.on, today: w.today }))} onStart={() => start(settings.focusMin)} />
+      <LaptopHome onAmbient={(a) => update?.({ ambient: a })} hello={hello} empty={s.total === 0} settings={settings} due={s.due} newLeft={s.newLeft} minutes={s.minutes} blocks={s.blocks} streak={st} goalDone={goalDone} daysToExam={days} week={week} pace={p} onPace={(n) => update?.({ newPerDay: n })} onStart={() => start(settings.focusMin)} />
       {milestone && <Milestone days={milestone} onClose={() => { kvSet(`milestone:${milestone}`, true); setMilestone(undefined) }} />}
     </main>
   )
@@ -80,7 +82,7 @@ export default function Today({ settings, update }: { settings: Settings; update
               <span style={{ fontSize: 20 }}>{(s?.streak ?? 0) === 1 ? 'day in a row' : 'days in a row'}</span>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0,1fr))', gap: 6 }}>
-              {week.map((d, i) => <span key={i} className={d.today && d.on && prev?.ripple ? 'ripple' : ''} aria-label={`${d.label}${d.on ? ' studied' : ''}`} style={{ height: 38, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 500, background: d.today && !d.on ? '#111' : d.on ? '#fff' : 'rgba(255,255,255,.35)', color: d.today && !d.on ? 'var(--accent)' : '#111' }}>{d.on ? '✓' : d.label}</span>)}
+              {week.map((d, i) => <span key={i} className={d.today && d.on && prev?.ripple ? 'ripple' : ''} aria-label={`${d.label}${d.on ? ' studied' : ''}`} style={{ height: 38, borderRadius: 999, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 13, fontWeight: 500, background: d.today && !d.on ? '#111' : d.on ? '#fff' : 'rgba(255,255,255,.35)', color: d.today && !d.on ? 'var(--accent)' : '#111' }}>{d.on ? '✓' : d.frozen ? '❄' : d.label}</span>)}
             </div>
           </section>
 
@@ -100,7 +102,7 @@ export default function Today({ settings, update }: { settings: Settings; update
               </div>
               {settings.reviewLimit > 0 && s.dueAll > settings.reviewLimit && <span style={{ fontSize: 14, color: 'var(--on-soft)', background: 'var(--accent-soft)', borderRadius: 12, padding: '8px 10px' }}>Backlog: {s.dueAll} due, but your limit is {settings.reviewLimit} a day. Raise it or add a session to catch up.</span>}
               {p?.daysLeft !== undefined && (p.behind
-                ? <span style={{ fontSize: 14, color: 'var(--on-soft)', background: 'var(--accent-soft)', borderRadius: 12, padding: '8px 10px' }}>Behind: new cards finish {fmt(p.finish)}. You need {p.neededPerDay} a day to finish before the exam.</span>
+                ? <span style={{ fontSize: 14, color: 'var(--on-soft)', background: 'var(--accent-soft)', borderRadius: 12, padding: '8px 10px', display: 'flex', alignItems: 'center', gap: 10, justifyContent: 'space-between' }}><span>Behind: new cards finish {fmt(p.finish)}. You need {p.neededPerDay} a day to finish before the exam.</span>{update && p.neededPerDay && <button className="btn btn-primary" style={{ padding: '8px 12px', fontSize: 13, flex: 'none' }} onClick={() => update({ newPerDay: p.neededPerDay! })}>Use {p.neededPerDay}/day</button>}</span>
                 : <span className="muted" style={{ fontSize: 14 }}>On pace: new cards finish {fmt(p.finish)}</span>)}
             </section>
           )}

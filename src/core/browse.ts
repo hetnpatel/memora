@@ -22,7 +22,8 @@ export async function searchCards(query: string, limit = 50): Promise<Hit[]> {
   const q = query.trim().toLowerCase()
   if (!q) return []
   let cards: CardRow[]
-  if (q === 'suspended') cards = await db.cards.filter((c) => !!c.suspended).limit(limit).toArray()
+  if (q === 'flagged') cards = await db.cards.filter((c) => !!c.flagged).limit(limit).toArray()
+  else if (q === 'suspended') cards = await db.cards.filter((c) => !!c.suspended).limit(limit).toArray()
   else if (q.startsWith('tag:')) { const t = q.slice(4); cards = await db.cards.filter((c) => c.tags.some((x) => x.toLowerCase().includes(t))).limit(limit).toArray() }
   else {
     const nids: number[] = []
@@ -46,4 +47,20 @@ export async function toggleFlag(key: string): Promise<void> {
 export async function updateNote(nid: number, fields: string[]) {
   await db.notes.update(nid, { fields })
   textCache?.set(nid, fields.map((f) => stripHtml(f).toLowerCase()).join('\n'))
+}
+
+/** Flagged cards waiting in the inbox, oldest note first, with their fields to edit. */
+export async function flaggedInbox(): Promise<{ card: CardRow; names: string[]; fields: string[] }[]> {
+  const cards = (await db.cards.filter((c) => !!c.flagged).toArray()).sort((a, b) => a.nid - b.nid || a.ord - b.ord)
+  const notes = new Map((await db.notes.bulkGet([...new Set(cards.map((c) => c.nid))])).filter(Boolean).map((n) => [n!.id, n!]))
+  const models = new Map((await db.models.bulkGet([...new Set(cards.map((c) => c.mid))])).filter(Boolean).map((m) => [m!.id, m!]))
+  return cards.flatMap((card) => { const n = notes.get(card.nid); if (!n) return []; return [{ card, fields: [...n.fields], names: models.get(card.mid)?.flds ?? n.fields.map((_, i) => `Field ${i + 1}`) }] })
+}
+/** Saves edits from the inbox and clears the flag. An empty note removes it. */
+export async function resolveFlag(key: string, o: { fields?: { nid: number; values: string[] }; note?: string; suspend?: boolean }) {
+  if (o.fields) await updateNote(o.fields.nid, o.fields.values)
+  const c = await db.cards.get(key)
+  if (!c) return
+  const myNote = o.note?.trim() ? o.note.trim().slice(0, 2000) : undefined
+  await db.cards.put({ ...c, flagged: false, myNote, ...(o.suspend ? { suspended: true, due: -1 } : {}) })
 }

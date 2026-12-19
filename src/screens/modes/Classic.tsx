@@ -22,19 +22,26 @@ export default function Classic({ card, intervals, onGrade }: ModeProps) {
   const [fly, setFly] = useState(0)
   const flyT = useRef<ReturnType<typeof setTimeout>>(undefined)
   useEffect(() => () => clearTimeout(flyT.current), [])
-  const gradeNow = (r: Rating) => { if (!fly) onGrade(r) }
+  // Grade motion: a right answer slides the card away (the next one rises in from below);
+  // Again tucks it back into the deck. Skipped when reduced motion is on.
+  const [leave, setLeave] = useState<'good' | 'again'>()
+  const gradeNow = (r: Rating) => {
+    if (fly || leave) return
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { onGrade(r); return }
+    setLeave(r === 1 ? 'again' : 'good'); flyT.current = setTimeout(() => onGrade(r), 230)
+  }
   const [scribble, setScribble] = useState(() => matchMedia('(any-pointer: coarse) and (min-width: 700px)').matches)
   useEffect(() => {
     const k = (e: KeyboardEvent) => {
       if (keysBlocked(e) || fly) return
       if ((e.target as HTMLElement).tagName === 'INPUT' && e.key !== 'Enter') return
       if (!flipped && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); setFlipped(true) }
-      else if (flipped && ['1', '2', '3', '4'].includes(e.key)) onGrade(Number(e.key) as Rating)
-      else if (flipped && e.key === ' ') { e.preventDefault(); onGrade(3) }
+      else if (flipped && ['1', '2', '3', '4'].includes(e.key)) gradeNow(Number(e.key) as Rating)
+      else if (flipped && e.key === ' ') { e.preventDefault(); gradeNow(3) }
     }
     addEventListener('keydown', k)
     return () => removeEventListener('keydown', k)
-  }, [flipped, onGrade, fly])
+  }, [flipped, onGrade, fly, leave]) // eslint-disable-line react-hooks/exhaustive-deps
   const ok = card.typeAnswer !== undefined && norm(typed) !== '' && (norm(card.typeAnswer).includes(norm(typed)) || norm(typed).includes(norm(card.typeAnswer)))
 
   return (
@@ -49,12 +56,13 @@ export default function Classic({ card, intervals, onGrade }: ModeProps) {
           if (Math.abs(dx) > 90) { const d = Math.sign(dx); setFly(d); flyT.current = setTimeout(() => onGrade(d < 0 ? 1 : 3), 200) } else setDx(0)
         }}
         onPointerCancel={() => { drag.current = null; setDx(0) }}
+        className={`card-enter${leave ? ` leave-${leave}` : ''}`}
         style={{ flex: 1, minHeight: 0, display: 'flex', userSelect: 'none', WebkitUserSelect: 'none', transformOrigin: '50% 120%', position: 'relative', cursor: flipped ? 'grab' : 'pointer', touchAction: flipped ? 'pan-y' : 'auto',
           transform: fly ? `translateX(${fly * 130}%) rotate(${fly * 14}deg)` : dx ? `translateX(${dx}px) rotate(${dx / 28}deg)` : undefined,
           transition: drag.current !== null ? 'none' : 'transform .32s cubic-bezier(.2,.9,.3,1), opacity .32s', opacity: fly ? 0 : 1 }}>
         {flipped && dx < -10 && <span className="swipe-hint l" style={{ opacity: Math.min(1, -dx / 90) }}>Again</span>}
         {flipped && dx > 10 && <span className="swipe-hint r" style={{ opacity: Math.min(1, dx / 90) }}>Good</span>}
-        <Tilt><section key={flipped ? 'a' : 'q'} className={`card${flipped ? ' flip-in' : ''}`} style={{ flex: 1, minWidth: 0, borderRadius: 32, padding: 26, transformOrigin: 'center', display: 'flex' }}><CardFrame html={flipped ? card.a : card.q} css={card.css} fit /></section></Tilt>
+        <Tilt><section key={flipped ? 'a' : 'q'} className={`card${flipped ? ' flip-in flip-depth' : ''}`} style={{ flex: 1, minWidth: 0, borderRadius: 32, padding: 26, transformOrigin: 'center', display: 'flex' }}><CardFrame html={flipped ? card.a : card.q} css={card.css} fit /></section></Tilt>
       </div>
       {card.typeAnswer !== undefined && (
         <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -67,7 +75,7 @@ export default function Classic({ card, intervals, onGrade }: ModeProps) {
       {flipped ? (
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0,1fr))', gap: 8 }}>
           {BTN.map(([r, label, tone]) => (
-            <button key={r} className={`grade-btn ${tone}`} disabled={!!fly} onClick={() => gradeNow(r)}>
+            <button key={r} className={`grade-btn ${tone}`} disabled={!!fly || !!leave} onClick={() => gradeNow(r)}>
               <span className="g-label">{label}</span><span className="g-ivl">{intervals?.[r] ?? ''}</span>
               <kbd aria-hidden="true">{r}</kbd>
             </button>

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { filterCustom, listDecks, listTopics, missedSince } from '../core/study'
+import { filterCustom, listDecks, listTopics, missedSince, weakSpotKeys } from '../core/study'
 import { db, type CardRow } from '../core/db'
 import { startDrill } from '../drill'
 import { go } from '../settings'
@@ -18,7 +18,8 @@ export default function Custom() {
   const [keys, setKeys] = useState<string[]>([])
   const [rows, setRows] = useState<CardRow[]>([])
   const [missedSet, setMissedSet] = useState<Set<string>>(new Set())
-  useEffect(() => { listDecks().then(setDecks); listTopics().then(setTopics); db.cards.toArray().then(setRows); missedSince(7).then(setMissedSet) }, [])
+  const [weak, setWeak] = useState<string[]>([])
+  useEffect(() => { weakSpotKeys().then(setWeak); listDecks().then(setDecks); listTopics().then(setTopics); db.cards.toArray().then(setRows); missedSince(7).then(setMissedSet) }, [])
   useEffect(() => { setKeys(filterCustom(rows, { decks: d, topics: t, flagged, missedDays: missed ? 7 : undefined }, missedSet)) }, [rows, missedSet, d, t, flagged, missed])
   const flip = (xs: string[], x: string) => (xs.includes(x) ? xs.filter((y) => y !== x) : [...xs, x])
 
@@ -28,6 +29,12 @@ export default function Custom() {
         <h1 style={{ margin: 0, fontSize: 30, fontWeight: 400 }}>Custom study</h1>
         <button className="pill btn-soft" aria-label="Close" onClick={() => go('/')}><IX /></button>
       </header>
+      {weak.length > 0 && (
+        <section className="card weak-card">
+          <div><p className="lh-label" style={{ margin: 0 }}>Weak spots</p><p style={{ margin: '4px 0 0', fontSize: 15, lineHeight: 1.45 }}>{weak.length} {weak.length === 1 ? 'card' : 'cards'} you mixed up lately, grouped by topic so look-alikes sit side by side.</p></div>
+          <button className="btn btn-primary" onClick={() => startDrill(weak, 'Weak spots', 10)}>Start 10 min</button>
+        </section>
+      )}
       <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <h2 style={{ margin: 0, fontSize: 17, fontWeight: 500 }}>Show only</h2>
         <div className="row" style={{ flexWrap: 'wrap', gap: 8 }}>

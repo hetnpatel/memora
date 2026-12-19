@@ -32,6 +32,25 @@ export function Splash() {
   return <div className={`splash${stage === 'out' ? ' leaving' : ''}`} aria-hidden="true"><div className="splash-mark"><span className="splash-logo"><Logo size={104} /></span><span className="splash-word">Memora</span></div></div>
 }
 
+/** A quiet landscape for "all caught up": hills, a drifting cloud, and the sun by day or the moon and stars at night. */
+export function CalmScene({ size = 220 }: { size?: number }) {
+  const night = ['evening', 'night'].includes(document.documentElement.dataset.daypart ?? '')
+  return (
+    <svg className="calm-scene" width={size} height={size * 0.62} viewBox="0 0 220 136" aria-hidden="true">
+      <defs><clipPath id="cs-clip"><rect width="220" height="136" rx="28" /></clipPath></defs>
+      <g clipPath="url(#cs-clip)">
+        <rect width="220" height="136" fill={night ? '#1D2130' : 'color-mix(in srgb, var(--accent) 14%, #F7F4EE)'} />
+        {night && [[30, 24], [62, 14], [150, 20], [186, 36], [118, 34], [200, 12]].map(([x, y], i) => <circle key={i} className="cs-star" cx={x} cy={y} r={1.3} fill="#F3EDE2" style={{ animationDelay: `${i * 0.6}s` }} />)}
+        <circle className="cs-orb" cx="158" cy="44" r="17" fill={night ? '#F3EDE2' : 'var(--accent)'} />
+        {night && <circle cx="165" cy="39" r="15" fill="#1D2130" />}
+        <g className="cs-cloud" fill={night ? 'rgba(243,237,226,.16)' : 'rgba(255,255,255,.85)'}><ellipse cx="60" cy="40" rx="20" ry="8" /><ellipse cx="74" cy="35" rx="13" ry="9" /></g>
+        <path d="M0 98 C40 76 78 80 112 94 S180 84 220 92 V136 H0Z" fill={night ? '#2A3042' : 'color-mix(in srgb, var(--accent) 30%, #E9E2D3)'} />
+        <path d="M0 112 C46 98 96 104 140 114 S196 108 220 112 V136 H0Z" fill={night ? '#353C52' : 'color-mix(in srgb, var(--accent) 48%, #DCCFB8)'} />
+      </g>
+    </svg>
+  )
+}
+
 /** Focus timer as a ring with a glowing tip; pulses in the last minute. */
 export function TimerRing({ progress, label, urgent, tint = 'var(--accent)' }: { progress: number; label: string; urgent: boolean; tint?: string }) {
   const r = 15, c = 2 * Math.PI * r, p = Math.min(1, Math.max(0, progress))

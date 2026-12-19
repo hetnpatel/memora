@@ -5,7 +5,7 @@ import { readAnkiPackage } from './anki'
 import { buildApkg } from './fixture'
 import { rebuildStates, buildQueue, grade, balancedDue } from './scheduler'
 import { loadCard } from './cardview'
-import { customKeys, addCard, cardHistory, listDecks, listRootDecks, deleteDeck } from './study'
+import { customKeys, addCard, cardHistory, listDecks, listRootDecks, deleteDeck, weakSpotKeys } from './study'
 
 beforeEach(async () => {
   await db.delete(); await db.open()
@@ -87,4 +87,17 @@ it('removes a whole deck with its history, notes and images, and keeps other dec
   const keep = (await db.cards.toArray())[0].key
   expect((await db.revlog.toArray()).every((r) => r.cardKey === keep)).toBe(true)
   expect(await db.media.count()).toBe(0)
+})
+
+it('builds a weak-spot block from cards you mixed up, grouped by topic, newest misses only', async () => {
+  const keys = (await db.cards.toArray()).map((c) => c.key)
+  const now = Date.now()
+  await db.revlog.bulkAdd([
+    { id: 9001, cardKey: keys[0], rating: 1, ts: now - 1000, ms: 1, source: 'app', synced: 0, why: 'mixed' },
+    { id: 9002, cardKey: keys[1], rating: 1, ts: now - 2000, ms: 1, source: 'app', synced: 0, why: 'unknown' },
+    { id: 9003, cardKey: keys[2], rating: 1, ts: now - 90 * 86_400_000, ms: 1, source: 'app', synced: 0, why: 'mixed' },
+  ])
+  expect(await weakSpotKeys(30)).toEqual([keys[0]])
+  await db.cards.update(keys[0], { due: -1 }) // suspended cards are left out
+  expect(await weakSpotKeys(30)).toEqual([])
 })

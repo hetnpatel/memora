@@ -45,6 +45,7 @@ export default function Import() {
         <input type="file" accept=".apkg,.colpkg" style={{ position: 'absolute', opacity: 0, width: 1, height: 1 }} onChange={(e) => onFile(e.target.files?.[0])} />
       </label>
       <button className="btn btn-soft" onClick={sample}>Try the sample deck (20 Step 1 cards)</button>
+      <button className="btn btn-soft" onClick={() => go('/occlusion')}>Make image occlusion cards from a diagram</button>
       {p !== undefined && (
         <div className="card" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ height: 12, borderRadius: 6, background: 'var(--soft)' }}>
