@@ -51,11 +51,13 @@ export function useRoute(): [string, URLSearchParams] {
   return [path, new URLSearchParams(q)]
 }
 export const go = (to: string) => {
-  const d = document as Document & { startViewTransition?: (cb: () => Promise<void>) => unknown }
+  const d = document as Document & { startViewTransition?: (cb: () => Promise<void>) => { ready: Promise<void>; finished: Promise<void>; updateCallbackDone: Promise<void> } }
   if (!d.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) { location.hash = to; return }
-  d.startViewTransition(() => new Promise<void>((done) => {
+  const t = d.startViewTransition(() => new Promise<void>((done) => {
     addEventListener('hashchange', () => requestAnimationFrame(() => done()), { once: true })
     location.hash = to
     setTimeout(done, 300)
   }))
+  // a quick second tap skips the first transition; that's expected, not an error
+  for (const p of [t.ready, t.finished, t.updateCallbackDone]) p?.catch(() => undefined)
 }
