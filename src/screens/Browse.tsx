@@ -75,9 +75,10 @@ export default function Browse() {
         </div>
       )}
       {q.trim() !== '' && hits && hits.length === 0 && <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: 24 }}><EmptyArt kind="search" /><p className="muted" style={{ margin: 0 }}>No cards match. Try fewer words or a tag.</p></div>}
-      <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {hits?.map((h) => (
-          <li key={h.key} className={`card hit${sel?.has(h.key) ? ' picked' : ''}`} style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }} onClick={sel ? () => pick(h.key) : undefined}>
+      {/* keyed by the search, so a new search or filter replays the entrance */}
+      <ul key={q.trim() || 'recent'} className="hits" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
+        {hits?.map((h, idx) => (
+          <li key={h.key} className={`card hit${sel?.has(h.key) ? ' picked' : ''}`} style={{ '--i': Math.min(idx, 10), padding: 16, display: 'flex', flexDirection: 'column', gap: 10 } as React.CSSProperties} onClick={sel ? () => pick(h.key) : undefined}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
               {sel && <input type="checkbox" className="hit-check" aria-label={`Select ${h.front || 'image card'}`} checked={sel.has(h.key)} onChange={() => pick(h.key)} onClick={(e) => e.stopPropagation()} />}
               <span style={{ fontWeight: 500, flex: 1 }}>{h.front || '(image card)'}</span>

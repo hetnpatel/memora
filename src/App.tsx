@@ -13,6 +13,18 @@ const Occlusion = lazy(() => import('./screens/Occlusion'))
 const Custom = lazy(() => import('./screens/Custom'))
 const Exam = lazy(() => import('./screens/Exam'))
 const Guide = lazy(() => import('./screens/Guide'))
+
+/**
+ * Once Home is on screen and the browser is idle, fetch the other pages' code in the background
+ * so Browse, Insights and the rest open instantly. Skipped on data-saver connections.
+ */
+function warmPages() {
+  const nav = navigator as Navigator & { connection?: { saveData?: boolean } }
+  if (nav.connection?.saveData) return
+  const load = () => { for (const p of [() => import('./screens/Browse'), () => import('./screens/Insights'), () => import('./screens/Import'), () => import('./screens/Custom'), () => import('./screens/Exam')]) p().catch(() => {}) }
+  const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }
+  setTimeout(() => (w.requestIdleCallback ? w.requestIdleCallback(load, { timeout: 4000 }) : load()), 1200)
+}
 import Today from './screens/Today'
 import Review from './screens/Review'
 import SettingsScreen from './screens/Settings'
@@ -23,6 +35,7 @@ export default function App() {
   useEffect(() => {
     const daypart = () => { const h = new Date().getHours(); document.documentElement.dataset.daypart = h < 5 ? 'night' : h < 11 ? 'morning' : h < 17 ? 'day' : h < 21 ? 'evening' : 'night' }
     daypart(); const dp = setInterval(daypart, 10 * 60_000)
+    warmPages()
     autoSync()
     const on = () => autoSync()
     addEventListener('online', on); addEventListener('memora:session-end', on)

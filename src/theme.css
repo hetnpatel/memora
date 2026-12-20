@@ -131,7 +131,11 @@ a { color: inherit; }
 @keyframes splash-out { to { opacity: 0; visibility: hidden; } }
 .draw { stroke-dasharray: 60; stroke-dashoffset: 60; animation: draw .6s ease-out .2s forwards; }
 @keyframes draw { to { stroke-dashoffset: 0; } }
-::view-transition-old(root), ::view-transition-new(root) { animation-duration: .22s; }
+/* Page changes: the old page recedes and fades, the new one rises in from slightly closer */
+::view-transition-old(root) { animation: vt-out .26s cubic-bezier(.4,0,1,1) both; }
+::view-transition-new(root) { animation: vt-in .38s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes vt-out { to { opacity: 0; transform: scale(.985); filter: blur(2px); } }
+@keyframes vt-in { from { opacity: 0; transform: scale(1.012) translateY(6px); } }
 ::view-transition-group(hero) { animation-duration: .4s; animation-timing-function: cubic-bezier(.2,.9,.3,1); }
 
 /* Morphing split pill: "Start focus block | ⋯" morphs into an action row */
@@ -1020,3 +1024,23 @@ button.side-me:hover { background: color-mix(in srgb, var(--card) 80%, transpare
 @keyframes sp-line { to { stroke-dashoffset: 0; } }
 @keyframes sp-fade { to { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .mini-ring .mr-arc, .spark .sp-path, .spark .sp-area, .spark .sp-dot { animation: none; opacity: 1; stroke-dashoffset: 0; } }
+
+/* Study toolbar in three clusters: session · this card · tools */
+.review-head { gap: 4px !important; }
+.tb-group { display: flex; align-items: center; gap: 2px; min-width: 0; }
+.tb-session { flex: none; }
+.tb-card { flex: 1; }
+.tb-tools { flex: none; }
+.tb-card .tb-topic { margin-left: 8px; }
+.tb-sep { width: 1px; height: 24px; flex: none; margin: 0 6px; background: color-mix(in srgb, var(--text) 13%, transparent); }
+.focus-mode .tb-sep.tb-extra { display: none; }
+@media (max-width: 699px) {
+  .tb-sep { margin: 0 2px; height: 20px; }
+  .tb-group { gap: 1px; }
+}
+@media (max-width: 360px) { .tb-sep { display: none; } }
+
+/* Browse: results slide in, one after another, whenever the search or filter changes */
+.hits > .hit { animation: hit-in .38s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i, 0) * 28ms); }
+@keyframes hit-in { from { opacity: 0; transform: translateY(10px); } }
+@media (prefers-reduced-motion: reduce) { .hits > .hit { animation: none; } }

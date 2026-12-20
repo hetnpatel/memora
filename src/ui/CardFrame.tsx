@@ -37,6 +37,8 @@ export default function CardFrame({ html, css, fontSize = cardSize(), onAccent =
   const skin = document.documentElement.dataset.cardSkin
   const dark = document.documentElement.dataset.theme === 'dark' || skin === 'slate'
   const color = onAccent ? '#111' : skin === 'slate' ? '#EEE9DF' : skin === 'paper' ? '#2B2620' : cssVar('--text') || '#111'
+  // solid card color behind tables, so a sticky header stays readable over scrolled rows
+  const cardBg = skin === 'slate' ? '#262A32' : skin === 'paper' ? '#F8F1E5' : skin === 'tint' ? `color-mix(in srgb, ${cssVar('--accent') || '#FF9F1C'} 13%, ${cssVar('--card') || '#fff'})` : cssVar('--card') || '#fff'
   const doc = `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; media-src blob:; style-src 'unsafe-inline'; font-src data:">
 <meta name="color-scheme" content="${dark ? 'dark' : 'light'}">
@@ -58,8 +60,16 @@ body :is(div,p,span,section,article,font,b,i,u,strong,em,a,li,blockquote):not(.i
 body :is(div,p,section,article,blockquote):not(.io-occ):not(.io-occ *):not(.io):not(.io *){width:auto!important;max-width:100%!important;margin-left:0!important;margin-right:0!important;text-align:center!important}
 body :is(ul,ol){display:inline-block;text-align:left!important;margin:.35em auto!important;padding-left:1.25em!important}
 body li{text-align:left!important}
+/* tables: framed, zebra rows, tinted header that sticks while a long card scrolls */
+body table{border-collapse:separate!important;border-spacing:0!important;margin:.7em auto!important;font-size:.82em!important;line-height:1.38!important;border:1px solid color-mix(in srgb, currentColor 16%, transparent)!important;border-radius:12px;max-width:100%;background:${cardBg}}
+body th,body td{padding:.5em .85em!important;border:0!important;border-bottom:1px solid color-mix(in srgb, currentColor 10%, transparent)!important;vertical-align:middle;text-align:center}
+body tr:last-child>td,body tr:last-child>th{border-bottom:0!important}
+body th,body thead td,body table:not(:has(thead)) tr:first-child>td:is(:has(b,strong)){position:sticky!important;top:0;z-index:2;font-weight:600;background:color-mix(in srgb, ${cssVar('--accent') || '#FF9F1C'} 20%, ${cardBg})!important}
+body tbody tr:nth-child(even)>td,body table:not(:has(tbody)) tr:nth-child(even)>td{background:color-mix(in srgb, currentColor 5%, ${cardBg})!important}
+body tr:first-child>:first-child{border-top-left-radius:11px}body tr:first-child>:last-child{border-top-right-radius:11px}
+body tr:last-child>:first-child{border-bottom-left-radius:11px}body tr:last-child>:last-child{border-bottom-right-radius:11px}
 body table{margin-left:auto!important;margin-right:auto!important}
-.fit :not(sub):not(sup):not(math):not(math *):not(.iso):not(.iso *):not(.io-occ):not(.io-occ *):not(.io):not(.io *){font-size:1em!important}
+.fit :not(sub):not(sup):not(table):not(math):not(math *):not(.iso):not(.iso *):not(.io-occ):not(.io-occ *):not(.io):not(.io *){font-size:1em!important}
 .iso{display:inline-flex!important;flex-direction:column;align-items:flex-end;vertical-align:.72em;font-size:.6em!important;line-height:1.08!important;margin-right:.08em}.iso>span{display:block!important;line-height:1.08!important}
 .fit :is(h1,h2,h3){font-size:1.2em!important}
 .fit hr~*,.fit #answer~*,.fit #extra,.fit .extra,.fit hr~* *,.fit #extra *,.fit .extra *{font-size:.7em!important}

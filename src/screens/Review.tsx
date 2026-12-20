@@ -34,6 +34,16 @@ import { shouldSuggestBreak } from '../core/adaptive'
 
 export type ModeProps = { card: CardView; intervals?: Record<Rating, string>; onGrade: (r: Rating) => void; timer: string; left: number }
 
+/** Decode a card's pictures ahead of time (both sides), so they paint instantly when the card appears. */
+const warmed = new Set<string>()
+function warmImages(v: CardView) {
+  for (const m of `${v.q}${v.a}`.matchAll(/src="(blob:[^"]+)"/g)) {
+    if (warmed.has(m[1])) continue
+    warmed.add(m[1]); if (warmed.size > 200) warmed.delete(warmed.values().next().value!)
+    const img = new Image(); img.decoding = 'async'; img.src = m[1]; img.decode?.().catch(() => {})
+  }
+}
+
 export default function Review({ settings, q, update }: { settings: Settings; q: URLSearchParams; update: (p: Partial<Settings>) => void }) {
   const mode = (q.get('mode') as Mode) || settings.mode
   const min = Number(q.get('min')) || settings.focusMin
@@ -82,8 +92,10 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
       if (!live) return
       setCard(v); shownAt.current = Date.now(); shownKey.current = v.key
       // Get the next card ready now so it appears the moment you grade this one.
-      for (const k of ahead.current.keys()) if (k !== c.key && k !== queue?.[1]?.key) ahead.current.delete(k)
-      if (queue?.[1]) get(queue[1]).catch(() => ahead.current.delete(queue[1].key))
+      // keep the next 3 cards ready, and decode their pictures now so image-heavy decks never pause
+      const next = (queue ?? []).slice(1, 4), keep = new Set([c.key, ...next.map((n) => n.key)])
+      for (const k of ahead.current.keys()) if (!keep.has(k)) ahead.current.delete(k)
+      for (const n of next) get(n).then(warmImages).catch(() => ahead.current.delete(n.key))
     }).catch(() => ahead.current.delete(c.key))
     previewIntervals(c.key).then((p) => live && setIntervals(p))
     return () => { live = false }
@@ -226,16 +238,23 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
       )}
       {pomo.phase !== 'focus' && <p className="pill" role="status" style={{ alignSelf: 'center', margin: 0, background: 'var(--accent-soft)', color: 'var(--on-soft)', fontSize: 14 }}>{overtime ? `Finishing the last ${left}` : 'Time’s up. Finish this card, then take your break.'}</p>}
       <header className="row review-head" onPointerMove={magnet} onPointerLeave={unmagnet}>
-        <button className="pill glass" aria-label="End session" onClick={() => go('/')}><IX /></button>
-        <TimerRing progress={progress} label={timer} urgent={pomo.phase === 'focus' && pomo.remainingMs < 60_000} />
-        {topic && <span className="tb-topic tb-extra" title={topic}><span>{deckName}</span><i aria-hidden="true" /><span>{topic}</span></span>}
-        <span className="tb-spacer" />
-        <span className="tb-acc tb-extra" title="Accuracy this block">{acc === undefined ? '–' : `${acc}%`}<span className="sr-only"> correct this block</span></span>
-        <span className="pill glass" style={{ whiteSpace: 'nowrap' }}>{q.get('label') ? `${q.get('label')} · ` : ''}{queue ? <Roll text={String(queue.length)} /> : '–'}<span className="narrow-hide"> left</span></span>
-        <span className="tb-div tb-extra" aria-hidden="true" />
-        <span className="row tb-tools">
-          <span className="tb-extra"><SoundButton playing={pomo.phase === 'focus'} ambient={settings.ambient} volume={settings.volume} onAmbient={(a) => update({ ambient: a })} onVolume={(v) => update({ volume: v })} /></span>
+        <span className="tb-group tb-session" role="group" aria-label="Session">
+          <button className="pill glass" aria-label="End session" onClick={() => go('/')}><IX /></button>
+          <TimerRing progress={progress} label={timer} urgent={pomo.phase === 'focus' && pomo.remainingMs < 60_000} />
+          <span className="pill glass" style={{ whiteSpace: 'nowrap' }}>{q.get('label') ? `${q.get('label')} · ` : ''}{queue ? <Roll text={String(queue.length)} /> : '–'}<span className="narrow-hide"> left</span></span>
+          <span className="tb-acc tb-extra" title="Accuracy this block">{acc === undefined ? '–' : `${acc}%`}<span className="sr-only"> correct this block</span></span>
+        </span>
+        <span className="tb-sep" aria-hidden="true" />
+        <span className="tb-group tb-card" role="group" aria-label="This card">
+          {topic && <span className="tb-topic tb-extra" title={topic}><span>{deckName}</span><i aria-hidden="true" /><span>{topic}</span></span>}
+          <span className="tb-spacer" />
           <button className="pill glass tb-extra tb-wide" aria-label="Related cards" title="Related cards" onClick={() => setRelated(true)}><ISearch /></button>
+          {queue?.[0] && <button className="pill glass tb-flag" aria-pressed={flagged} aria-label={flagged ? 'Remove flag' : 'Flag this card to edit later'} title={flagged ? 'Flagged for editing' : 'Flag for later'} onClick={toggleFlag}><Flag size={17} strokeWidth={1.9} fill={flagged ? 'currentColor' : 'none'} /></button>}
+          <button className="pill glass" aria-label="Undo last grade" title="Undo" onClick={onUndo}><IUndo /></button>
+        </span>
+        <span className="tb-sep tb-extra" aria-hidden="true" />
+        <span className="tb-group tb-tools" role="group" aria-label="Tools">
+          <span className="tb-extra"><SoundButton playing={pomo.phase === 'focus'} ambient={settings.ambient} volume={settings.volume} onAmbient={(a) => update({ ambient: a })} onVolume={(v) => update({ volume: v })} /></span>
           <span className="sound-btn text-btn tb-extra tb-aa">
             <button className="pill glass" aria-expanded={textOpen} aria-label={`Text for this deck: ${Math.round(scale * 100)}%, ${face}`} title="Text size and style for this deck" onClick={() => setTextOpen(!textOpen)} style={{ fontWeight: 600 }}>Aa{scale !== 1 && <span style={{ fontSize: 12, fontWeight: 400, marginLeft: 4 }}>{Math.round(scale * 100)}%</span>}</button>
             {textOpen && (
@@ -248,8 +267,6 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
             )}
           </span>
           <button className="pill glass tb-wide" aria-pressed={settings.studyFocus} aria-label="Focus mode" title={settings.studyFocus ? 'Show everything' : 'Focus mode: hide extras'} onClick={() => update({ studyFocus: !settings.studyFocus })}><Focus size={18} strokeWidth={1.9} /></button>
-          {queue?.[0] && <button className="pill glass tb-flag" aria-pressed={flagged} aria-label={flagged ? 'Remove flag' : 'Flag this card to edit later'} title={flagged ? 'Flagged for editing' : 'Flag for later'} onClick={toggleFlag}><Flag size={17} strokeWidth={1.9} fill={flagged ? 'currentColor' : 'none'} /></button>}
-          <button className="pill glass" aria-label="Undo last grade" title="Undo" onClick={onUndo}><IUndo /></button>
         </span>
       </header>
       {queue?.[0] && <div className="study-meta phone-meta" aria-hidden="true"><span>{deckName}</span>{topic && <><i /> <span>{topic}</span></>}</div>}
