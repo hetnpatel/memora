@@ -34,7 +34,7 @@ export default function CardFrame({ html, css, fontSize = cardSize(), onAccent =
   // rebuild when the deck's typeface preset changes
   useEffect(() => { const on = () => setFontTick((t) => t + 1); addEventListener('memora:cardscale', on); return () => removeEventListener('memora:cardscale', on) }, [])
   const face = FACES[document.documentElement.dataset.cardFace as keyof typeof FACES] ?? FACES.clean
-  const skin = document.documentElement.dataset.cardSkin
+  const skin: string | undefined = undefined
   const dark = document.documentElement.dataset.theme === 'dark' || skin === 'slate'
   const color = onAccent ? '#111' : skin === 'slate' ? '#EEE9DF' : skin === 'paper' ? '#2B2620' : cssVar('--text') || '#111'
   // solid card color behind tables, so a sticky header stays readable over scrolled rows

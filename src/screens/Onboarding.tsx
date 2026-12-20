@@ -11,7 +11,7 @@ export default function Onboarding({ onDone }: { onDone: (name: string) => void 
       {step === 'name' ? (
         <form className="onboard-card" onSubmit={(e) => { e.preventDefault(); if (clean) setStep('welcome') }}>
           <Logo size={64} animate />
-          <h1 className="one-line">Hi there! What should we call you?</h1>
+          <h1 className="ob-greet"><span className="ob-hi">Hi there!</span> <span className="ob-ask">What should we call you?</span></h1>
           <label className="sr-only" htmlFor="ob-name">Your name</label>
           <input id="ob-name" autoFocus autoComplete="given-name" placeholder="Your first name" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} />
           <button className="btn btn-primary" disabled={!clean}>Continue</button>

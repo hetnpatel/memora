@@ -176,3 +176,16 @@ export function interleave<T>(rows: T[], key: (r: T) => string, window = 6): T[]
   }
   return out
 }
+
+/** Reorders as little as possible so two cards from the same note never come back to back
+ *  (cloze 1 then cloze 2 gives the answer away). `prev` is the note just studied. */
+export function spaceSiblings<T>(rows: T[], nid: (r: T) => string | number, prev?: string | number): T[] {
+  const pool = rows.slice(), out: T[] = []
+  while (pool.length) {
+    const last = out.length ? nid(out[out.length - 1]) : prev
+    let i = pool.findIndex((r) => nid(r) !== last)
+    if (i < 0) i = 0
+    out.push(pool.splice(i, 1)[0])
+  }
+  return out
+}

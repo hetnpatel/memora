@@ -98,3 +98,63 @@ export function RelatedSheet({ card, onClose }: { card: CardView; onClose: () =>
     </Sheet>
   )
 }
+
+/** Plain fields (text and line breaks only) are edited as plain text; anything richer is shown as-is so formatting is never lost. */
+const isPlain = (h: string) => !/<(?!br\s*\/?>)[a-z!/]/i.test(h)
+const toText = (h: string) => isPlain(h) ? h.replace(/<br\s*\/?>/gi, '\n').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>') : h
+const toHtml = (t: string, wasPlain: boolean) => wasPlain ? t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>') : t
+
+/** Fix a typo or add a memory hook mid-session. Saves to the note, so every card from it updates. */
+export function EditSheet({ row, onClose, onSaved }: { row: CardRow; onClose: () => void; onSaved: (o: { nid: number; key: string; myNote?: string }) => void }) {
+  const [names, setNames] = useState<string[]>([])
+  const [orig, setOrig] = useState<string[]>()
+  const [plain, setPlain] = useState<boolean[]>([])
+  const [vals, setVals] = useState<string[]>([])
+  const [note, setNote] = useState(row.myNote ?? '')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => {
+    Promise.all([db.notes.get(row.nid), db.models.get(row.mid)]).then(([n, m]) => {
+      const f = n?.fields ?? []
+      setOrig(f); setPlain(f.map(isPlain)); setVals(f.map(toText))
+      setNames(m?.flds?.length ? m.flds : f.map((_, i) => `Field ${i + 1}`))
+    })
+  }, [row.nid, row.mid])
+  const io = row.mid === 'memora-io'
+  const fields = orig ? vals.map((v, i) => toHtml(v, plain[i])) : []
+  const changed = !!orig && fields.some((f, i) => f !== orig[i])
+  const noteChanged = note.trim() !== (row.myNote ?? '')
+  const save = async () => {
+    if (busy) return
+    setBusy(true)
+    if (changed) await updateNote(row.nid, fields)
+    const myNote = note.trim() ? note.trim().slice(0, 2000) : undefined
+    if (noteChanged) await db.cards.update(row.key, { myNote })
+    onSaved({ nid: row.nid, key: row.key, myNote }); onClose()
+  }
+  return (
+    <Sheet label="Edit this card" onClose={onClose}>
+      <div className="sheet-grip" aria-hidden="true" />
+      <div className="row" style={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
+        <h2 style={{ margin: 0, fontSize: 22, fontWeight: 500 }}>Edit this card</h2>
+        <span className="muted" style={{ fontSize: 13 }}>{row.deck.split('::').pop()}</span>
+      </div>
+      <div className="edit-fields" onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save() } }}>
+        {!orig ? <p className="muted" style={{ margin: 0 }}>Loading…</p> : io ? <p className="muted" style={{ margin: 0, fontSize: 14 }}>Image occlusion card: the boxes are edited from Import → Image occlusion. You can still add a note.</p> : names.map((n, i) => (
+          <label key={i} className="inbox-field">
+            <span>{n}{!plain[i] && <em> formatted text, edit carefully</em>}</span>
+            <textarea rows={i === 0 ? 3 : 2} value={vals[i] ?? ''} spellCheck onChange={(e) => { const v = [...vals]; v[i] = e.target.value; setVals(v) }} />
+          </label>
+        ))}
+        <label className="inbox-field">
+          <span>Your note or mnemonic <em>shown under the answer</em></span>
+          <textarea rows={2} value={note} maxLength={2000} placeholder="e.g. Loops act on the Loop of Henle" onChange={(e) => setNote(e.target.value)} />
+        </label>
+      </div>
+      <div className="row" style={{ gap: 8, justifyContent: 'flex-end' }}>
+        <button className="btn btn-soft" onClick={onClose}>Cancel</button>
+        <button className="btn btn-primary" disabled={busy || (!changed && !noteChanged)} onClick={save}>Save</button>
+      </div>
+      <p className="muted" style={{ margin: 0, fontSize: 12.5 }}>Saved on this device and applied to every card from this note. Re-importing the deck from Anki replaces text edits; your notes are kept.</p>
+    </Sheet>
+  )
+}

@@ -16,6 +16,8 @@ export type AnkiPackage = {
   scope: string
   /** Streams media one file at a time so multi-GB decks never sit in memory together. */
   media: () => AsyncGenerator<[string, Blob]>
+  /** How many media files the package lists (for progress). */
+  mediaCount?: number
 }
 
 const ZSTD = [0x28, 0xb5, 0x2f, 0xfd]
@@ -157,7 +159,7 @@ export async function readAnkiPackage(file: Blob, onProgress?: (p: number) => vo
       } finally { await zip.close() }
     }
     const scope = String(notes.reduce((m, n) => Math.min(m, n.id), Infinity))
-    return { notes, cards, revlog, models, decks, media, fsrs: readFsrs(db), scope }
+    return { notes, cards, revlog, models, decks, media, mediaCount: names.length, fsrs: readFsrs(db), scope }
   } finally {
     db.close()
   }

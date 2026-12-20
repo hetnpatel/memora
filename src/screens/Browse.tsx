@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react'
-import { searchCards, setSuspended, toggleFlag, updateNote, type Hit, recentCards, bulkUpdate } from '../core/browse'
+import { useEffect, useRef, useState } from 'react'
+import { smartSearch, setSuspended, toggleFlag, updateNote, type Hit, type Suggestion, recentCards, bulkUpdate } from '../core/browse'
 import { cardHistory } from '../core/study'
 import type { RevRow } from '../core/db'
 
@@ -25,7 +25,10 @@ export default function Browse() {
   const [flagN, setFlagN] = useState<number>()
   useEffect(() => { db.cards.filter((c) => !!c.flagged).count().then(setFlagN) }, [tab])
 
-  const run = (text = q) => searchCards(text).then(setHits)
+  const [fixed, setFixed] = useState<string>()
+  const [sugg, setSugg] = useState<Suggestion[]>([])
+  const seqRef = useRef(0)
+  const run = (text = q) => { const n = ++seqRef.current; return smartSearch(text).then((r) => { if (n !== seqRef.current) return; setHits(r.hits); setFixed(r.corrected); setSugg(r.suggestions) }) }
   // Select mode: pick several cards, then flag, suspend or move them in one go
   const [sel, setSel] = useState<Set<string>>()
   const [moving, setMoving] = useState(false)
@@ -74,7 +77,17 @@ export default function Browse() {
           <button className="lh-link" onClick={() => { setSel(sel ? undefined : new Set()); setMoving(false) }}>{sel ? 'Done' : 'Select'}</button>
         </div>
       )}
-      {q.trim() !== '' && hits && hits.length === 0 && <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: 24 }}><EmptyArt kind="search" /><p className="muted" style={{ margin: 0 }}>No cards match. Try fewer words or a tag.</p></div>}
+      {q.trim() !== '' && fixed && hits && hits.length > 0 && <p className="did-you-mean">No exact matches for <b>“{q.trim()}”</b>. Showing <b>{fixed}</b>.</p>}
+      {q.trim() !== '' && hits && hits.length === 0 && (
+        <div className="search-empty">
+          <EmptyArt kind="search" />
+          <p style={{ margin: 0, fontWeight: 500 }}>Nothing matches “{q.trim()}”</p>
+          {sugg.length > 0 ? <>
+            <p className="muted" style={{ margin: 0, fontSize: 14 }}>Closest in your collection:</p>
+            <div className="sugg-row">{sugg.map((x) => <button key={x.kind + x.label} className="sugg" onClick={() => setQ(x.query)}><span>{x.kind === 'topic' ? 'Topic' : x.kind === 'tag' ? 'Tag' : 'Deck'}</span>{x.label}</button>)}</div>
+          </> : <p className="muted" style={{ margin: 0, fontSize: 14, textAlign: 'center' }}>Try fewer or shorter words, or search a tag with <b>tag:renal</b> or a deck with <b>deck:step</b>.</p>}
+        </div>
+      )}
       {/* keyed by the search, so a new search or filter replays the entrance */}
       <ul key={q.trim() || 'recent'} className="hits" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
         {hits?.map((h, idx) => (

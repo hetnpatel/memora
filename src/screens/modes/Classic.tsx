@@ -28,7 +28,7 @@ export default function Classic({ card, intervals, onGrade }: ModeProps) {
   const gradeNow = (r: Rating) => {
     if (fly || leave) return
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) { onGrade(r); return }
-    setLeave(r === 1 ? 'again' : 'good'); flyT.current = setTimeout(() => onGrade(r), 230)
+    setLeave(r === 1 ? 'again' : 'good'); flyT.current = setTimeout(() => onGrade(r), 290)
   }
   const [scribble, setScribble] = useState(() => matchMedia('(any-pointer: coarse) and (min-width: 700px)').matches)
   useEffect(() => {

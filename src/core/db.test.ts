@@ -22,3 +22,23 @@ it('imports once, maps history to card keys, and is idempotent', async () => {
   expect(await kvGet('fsrsParams', null)).toMatchObject({ retention: 0.85 })
   expect(await kvGet('ankiday:2023-11-14', 0)).toBe(1) // imported history counts toward the streak
 })
+
+it('writes a big deck in study-ready batches: each batch has its notes, cards and history together', async () => {
+  await db.delete(); await db.open()
+  const pkg = await readAnkiPackage(await buildApkg())
+  const seen: { keys: string[]; cardsInDb: number; notesOk: boolean; revsOk: boolean }[] = []
+  let ready = 0
+  await importPackage(pkg, undefined, {
+    batchCards: 1,
+    onReady: () => { ready++ },
+    onBatch: async (keys) => {
+      const rows = await db.cards.bulkGet(keys)
+      const notes = await db.notes.bulkGet(rows.map((r) => r!.nid))
+      seen.push({ keys, cardsInDb: rows.filter(Boolean).length, notesOk: notes.every(Boolean), revsOk: keys.includes('1:0') ? (await db.revlog.where('cardKey').equals('1:0').count()) === 2 : true })
+    },
+  })
+  expect(seen.length).toBeGreaterThan(1)
+  expect(seen.every((s) => s.cardsInDb === s.keys.length && s.notesOk && s.revsOk)).toBe(true)
+  expect(seen.flatMap((s) => s.keys).sort()).toEqual((await db.cards.toCollection().primaryKeys()).sort())
+  expect(ready).toBe(1)
+})

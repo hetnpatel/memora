@@ -29,6 +29,8 @@ export default defineConfig({
       },
     }),
   ],
+  // source maps so errors and audits point at real code (the repository is public anyway)
+  build: { sourcemap: true },
   worker: { format: 'es' },
   test: { environment: 'node' },
 })

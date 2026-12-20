@@ -68,8 +68,9 @@ export default function Today({ settings, update }: { settings: Settings; update
         <h1 style={{ margin: '4px 0 0', fontSize: 34, fontWeight: 400, letterSpacing: '-.025em', whiteSpace: 'nowrap' }}>{hello}</h1>
       </header>
 
+      {/* everything below waits for the stats (a few ms), so nothing already on screen jumps when they arrive */}
       {s && s.total === 0 && <GetStarted />}
-      {(
+      {s && (
         <>
           <section className="home-hero" style={{ background: 'var(--accent)', color: 'var(--on-accent)', position: 'relative', overflow: 'hidden', viewTransitionName: 'hero' } as React.CSSProperties}>
             <img src="spiral-mark.svg" alt="" aria-hidden="true" className="watermark" />

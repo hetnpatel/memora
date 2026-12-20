@@ -5,6 +5,7 @@ import AppNav, { NAV_PATHS, TopBar } from './ui/AppNav'
 import Onboarding from './screens/Onboarding'
 import { autoSync } from './core/sync'
 import { Splash } from './ui/motion'
+import ImportPill from './ui/ImportPill'
 
 const Import = lazy(() => import('./screens/Import'))
 const Insights = lazy(() => import('./screens/Insights'))
@@ -24,6 +25,8 @@ function warmPages() {
   const load = () => { for (const p of [() => import('./screens/Browse'), () => import('./screens/Insights'), () => import('./screens/Import'), () => import('./screens/Custom'), () => import('./screens/Exam')]) p().catch(() => {}) }
   const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }
   setTimeout(() => (w.requestIdleCallback ? w.requestIdleCallback(load, { timeout: 4000 }) : load()), 1200)
+  // build the Browse word index a little later, while you're on Home
+  setTimeout(() => import('./core/browse').then((m) => (w.requestIdleCallback ? w.requestIdleCallback(m.warmSearch, { timeout: 6000 }) : m.warmSearch())), 2500)
 }
 import Today from './screens/Today'
 import Review from './screens/Review'
@@ -33,13 +36,14 @@ export default function App() {
   const [path, q] = useRoute()
   const [settings, update] = useSettings()
   useEffect(() => {
-    const daypart = () => { const h = new Date().getHours(); document.documentElement.dataset.daypart = h < 5 ? 'night' : h < 11 ? 'morning' : h < 17 ? 'day' : h < 21 ? 'evening' : 'night' }
-    daypart(); const dp = setInterval(daypart, 10 * 60_000)
     warmPages()
-    autoSync()
+    // Sync loads its library (about 220 KB) once the page has settled, unless you just came back from a sign-in link
+    const signingIn = /[?&#](code|access_token|error_description)=/.test(location.href)
+    const w = window as Window & { requestIdleCallback?: (cb: () => void, o?: { timeout: number }) => number }
+    const st = signingIn ? (autoSync(), 0) : setTimeout(() => (w.requestIdleCallback ? w.requestIdleCallback(() => autoSync(), { timeout: 5000 }) : autoSync()), 3000)
     const on = () => autoSync()
     addEventListener('online', on); addEventListener('memora:session-end', on)
-    return () => { clearInterval(dp); removeEventListener('online', on); removeEventListener('memora:session-end', on) }
+    return () => { clearTimeout(st); removeEventListener('online', on); removeEventListener('memora:session-end', on) }
   }, [])
   useEffect(() => { document.documentElement.dataset.nav = settings.navStyle }, [settings.navStyle])
   // Idle for a minute: cards start to shimmer until the next touch, key or scroll.
@@ -57,10 +61,10 @@ export default function App() {
   useEffect(() => { document.documentElement.dataset.menu = menu ? 'open' : 'closed'; try { localStorage.setItem('menu', menu ? 'open' : 'closed') } catch { /* storage blocked */ } }, [menu])
   if (!settings.onboarded) return <><Splash /><Onboarding onDone={(name) => { update({ name, onboarded: true }); location.hash = '#/guide' }} /></>
   const screen = pick()
-  return <><Splash />{NAV_PATHS.includes(path) ? <div className="with-nav"><AppNav path={path} settings={settings} menuOpen={menu} onMenu={() => setMenu((m) => !m)} /><div className="with-nav-main"><TopBar key={path} path={path} menuOpen={menu} onMenu={() => setMenu((m) => !m)} />{screen}</div></div> : screen}</>
+  return <><Splash /><ImportPill path={path} />{NAV_PATHS.includes(path) ? <div className="with-nav"><AppNav path={path} settings={settings} menuOpen={menu} onMenu={() => setMenu((m) => !m)} /><div className="with-nav-main"><TopBar key={path} path={path} menuOpen={menu} onMenu={() => setMenu((m) => !m)} />{screen}</div></div> : screen}</>
   function pick() {
   if (path === '/review') return <Review settings={settings} q={q} update={update} />
-  if (path === '/import') return <Suspense fallback={<p className="page muted">Loading…</p>}><Import /></Suspense>
+  if (path === '/import') return <Suspense fallback={<p className="page muted">Loading…</p>}><Import share={q.get('share')} /></Suspense>
   if (path === '/insights') return <Suspense fallback={<p className="page muted">Loading…</p>}><Insights settings={settings} /></Suspense>
   if (path === '/custom') return <Suspense fallback={<p className="page muted">Loading…</p>}><Custom /></Suspense>
   if (path === '/exam') return <Suspense fallback={<p className="page muted">Loading…</p>}><Exam /></Suspense>

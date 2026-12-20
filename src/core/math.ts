@@ -1,5 +1,8 @@
-import katex from 'katex'
-import 'katex/contrib/mhchem' // \ce{...} and \pu{...} for chemistry
+type Katex = typeof import('katex').default
+let katexP: Promise<Katex> | undefined, loaded = false
+const loadKatex = () => katexP ??= import('./katex').then((m) => { loaded = true; return m.default })
+/** Whether the math renderer has been downloaded yet (it loads on the first card with math). */
+export const mathLoaded = () => loaded
 
 /** Turns HTML entities and line breaks that card editors insert back into plain TeX. */
 const toTex = (s: string) => s.replace(/<br\s*\/?>/gi, ' ').replace(/<[^>]+>/g, '')
@@ -49,8 +52,9 @@ export function stackIsotopes(html: string): string {
     .replace(/<sub>\s*([^<]{1,6}?)\s*<\/sub>\s*<sup>\s*([^<]{1,6}?)\s*<\/sup>(?=\s*(?:<[^>]+>)*[A-Z])/g, '<span class="iso"><span>$2</span><span>$1</span></span>')
 }
 
-export function renderMath(html: string): string {
+export async function renderMath(html: string): Promise<string> {
   if (!/\\\(|\\\[|\$\$|\[\$/.test(html)) return html
+  const katex = await loadKatex()
   return html.replace(RX, (whole, d1, d2, d3, i1, i2) => {
     const tex = d1 ?? d2 ?? d3 ?? i1 ?? i2
     try {
