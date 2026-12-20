@@ -62,7 +62,7 @@ export default function Classic({ card, intervals, onGrade }: ModeProps) {
           transition: drag.current !== null ? 'none' : 'transform .32s cubic-bezier(.2,.9,.3,1), opacity .32s', opacity: fly ? 0 : 1 }}>
         {flipped && dx < -10 && <span className="swipe-hint l" style={{ opacity: Math.min(1, -dx / 90) }}>Again</span>}
         {flipped && dx > 10 && <span className="swipe-hint r" style={{ opacity: Math.min(1, dx / 90) }}>Good</span>}
-        <Tilt><section key={flipped ? 'a' : 'q'} className={`card${flipped ? ' flip-in flip-depth' : ''}`} style={{ flex: 1, minWidth: 0, borderRadius: 32, padding: 26, transformOrigin: 'center', display: 'flex' }}><CardFrame html={flipped ? card.a : card.q} css={card.css} fit /></section></Tilt>
+        <Tilt><section key={flipped ? 'a' : 'q'} className={`card study-card${flipped ? ' flip-in flip-depth' : ''}`} style={{ flex: 1, minWidth: 0, borderRadius: 32, padding: 26, transformOrigin: 'center', display: 'flex' }}><CardFrame html={flipped ? card.a : card.q} css={card.css} fit /></section></Tilt>
       </div>
       {card.typeAnswer !== undefined && (
         <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>

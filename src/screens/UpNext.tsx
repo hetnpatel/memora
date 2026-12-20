@@ -52,7 +52,7 @@ export default function UpNext({ queue, remainingMs, progress, focus, block, foc
     const el = ref.current, main = el?.parentElement
     if (!el || !main) return
     const place = () => {
-      const card = main.querySelector<HTMLElement>('section.card')
+      const card = main.querySelector<HTMLElement>('.study-card')
       if (!card) return
       // measure against the box the rail is actually positioned in, so its top meets the card's top
       const op = (el.offsetParent as HTMLElement | null) ?? main
@@ -64,7 +64,7 @@ export default function UpNext({ queue, remainingMs, progress, focus, block, foc
     }
     place()
     const ro = new ResizeObserver(place); ro.observe(main)
-    const card = main.querySelector('section.card'); if (card) ro.observe(card)
+    const card = main.querySelector('.study-card'); if (card) ro.observe(card)
     // the card slides and flips in; measure again once its motion settles
     const settle = (e: Event) => { if (e.target instanceof Element && !e.target.closest('.up-next')) place() }
     main.addEventListener('animationend', settle); main.addEventListener('transitionend', settle)

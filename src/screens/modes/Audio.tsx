@@ -58,7 +58,7 @@ export default function Audio({ card, onGrade, timer }: ModeProps) {
           <span className="muted" style={{ marginTop: 'auto', fontSize: 13 }}>{card.tags.slice(0, 2).join(' · ')}</span>
         </section>
         <div style={{ width: 92, background: 'var(--soft)', borderRadius: 46, padding: 8, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
-          <div style={{ height: '72%', borderRadius: 40, background: 'var(--accent)', color: '#111', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+          <div className="study-card" style={{ height: '72%', borderRadius: 40, background: 'var(--accent)', color: '#111', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
             <span style={{ fontSize: 20, fontWeight: 500, fontVariantNumeric: 'tabular-nums' }}>{timer}</span><span style={{ fontSize: 11 }}>focus</span>
           </div>
         </div>

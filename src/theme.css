@@ -622,13 +622,11 @@ h1, h2, .lh-headline { letter-spacing: -.03em; }
 @media (max-width: 360px) { .grade-btn { min-height: 62px; border-radius: 17px; } .grade-btn .g-label { font-size: 14px; } }
 
 /* What happened: over the top of the card, only after Again. Neutral, no color. */
-.why-panel { position: fixed; z-index: 30; top: calc(env(safe-area-inset-top) + 150px); left: 50%; width: min(640px, calc(100vw - 32px)); box-sizing: border-box;
+.why-panel { position: fixed; z-index: 30; top: calc(env(safe-area-inset-top) + 150px); left: 0; right: 0; margin-inline: auto; width: min(640px, calc(100vw - 32px)); box-sizing: border-box;
   display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 16px; border-radius: 18px;
   background: color-mix(in srgb, var(--card) 34%, transparent); -webkit-backdrop-filter: blur(14px) saturate(160%); backdrop-filter: blur(14px) saturate(160%);
   border: 1px solid color-mix(in srgb, #fff 55%, transparent); box-shadow: 0 18px 40px -22px rgba(16,24,40,.35), inset 0 1px 0 rgba(255,255,255,.5);
   animation: why-in .32s cubic-bezier(.2,.8,.2,1) both; }
-.why-panel[style] { transform: none; }
-.why-panel:not([style]) { transform: translateX(-50%); }
 @keyframes why-in { from { opacity: 0; translate: 0 -8px; } }
 .why-title { font-size: 12.5px; color: var(--muted); white-space: nowrap; letter-spacing: .01em; }
 .why-opts { flex: 1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; min-width: 0; }
@@ -1045,7 +1043,7 @@ button.side-me:hover { background: color-mix(in srgb, var(--card) 80%, transpare
 /* Browse: results beside a collection overview */
 .browse-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; align-items: start; }
 .browse-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
-@media (min-width: 1100px) { .browse-grid { grid-template-columns: minmax(0, 1fr) 340px; } .browse-side { position: sticky; top: 88px; } }
+@media (min-width: 1100px) { .browse-grid { grid-template-columns: minmax(0, 1fr) 340px; } }
 .browse-side { display: flex; flex-direction: column; gap: 14px; min-height: 120px; }
 .bs-tile { display: flex; flex-direction: column; gap: 10px; padding: 18px 20px; border-radius: 24px; background: var(--card); box-shadow: 0 1px 2px rgba(16,24,40,.04), 0 14px 34px -24px rgba(16,24,40,.3); animation: reveal .45s cubic-bezier(.2,.8,.2,1) both; }
 .bs-tile:nth-child(2) { animation-delay: .05s; } .bs-tile:nth-child(3) { animation-delay: .1s; } .bs-tile:nth-child(4) { animation-delay: .15s; }
@@ -1151,3 +1149,6 @@ button.side-me:hover { background: color-mix(in srgb, var(--card) 80%, transpare
 @media (max-width: 420px) { .deck-share { padding: 0 10px !important; } }
 /* The first-run greeting waits, hidden, until the opening animation opens up */
 :root[data-splash] .ob-hi, :root[data-splash] .ob-ask, :root[data-splash] .onboard-card:has(.ob-greet) > :is(input, .btn, .onboard-skip) { animation-play-state: paused; }
+/* The selected menu item keeps its dark fill on hover (a lighter hover fill would sit under white text) */
+.side-link[aria-current='page']:hover, .top-link[aria-current='page']:hover { background: color-mix(in srgb, var(--primary) 86%, var(--text-hover-mix, #666)); color: var(--on-primary); }
+[data-theme='dark'] .side-link[aria-current='page']:hover, [data-theme='dark'] .top-link[aria-current='page']:hover { background: color-mix(in srgb, var(--primary) 88%, #000); color: var(--on-primary); }

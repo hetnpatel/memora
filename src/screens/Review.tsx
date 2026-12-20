@@ -114,9 +114,9 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
   useLayoutEffect(() => {
     if (!why) return
     // sit over the top edge of the card, whatever the screen size
-    const place = () => { const r = document.querySelector('main.study section.card')?.getBoundingClientRect(); setWhyAt(r ? { top: r.top + 10, left: r.left + 10, width: r.width - 20 } : undefined) }
+    const place = () => { const r = document.querySelector('main.study .study-card')?.getBoundingClientRect(); setWhyAt(r ? { top: r.top + 10, left: r.left + 10, right: 'auto', marginInline: 0, width: r.width - 20 } : undefined) }
     place(); addEventListener('resize', place)
-    const cardEl = document.querySelector('main.study section.card'), ro = cardEl ? new ResizeObserver(place) : undefined
+    const cardEl = document.querySelector('main.study .study-card'), ro = cardEl ? new ResizeObserver(place) : undefined
     if (cardEl) ro!.observe(cardEl)
     const raf = requestAnimationFrame(place)
     return () => { removeEventListener('resize', place); ro?.disconnect(); cancelAnimationFrame(raf) }
