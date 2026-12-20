@@ -1,3 +1,4 @@
+import { masteryColor } from '../ui/topic'
 import { weakSpotKeys } from '../core/study'
 import { useEffect, useState } from 'react'
 import { forecast, leeches, mastery, missReasons, topicKeys, type Mastery } from '../core/insights'
@@ -84,7 +85,7 @@ export default function LaptopHome(p: Props) {
               <li key={t.topic} style={{ '--i': i } as React.CSSProperties}>
                 <button onClick={async () => startDrill(await topicKeys(t.topic, new Date()), t.topic)} aria-label={`${t.topic}: ${t.pct}% correct. Drill this topic`}>
                   <span className="lh-topic-name">{t.topic}</span>
-                  <span className="lh-meter" aria-hidden="true"><i className="mastery-fill" style={{ width: `${t.pct}%`, '--full': `${10000 / Math.max(1, t.pct ?? 1)}%` } as React.CSSProperties} /></span>
+                  <span className="lh-meter" aria-hidden="true"><i className="mastery-fill" style={{ width: `${t.pct}%`, '--m': masteryColor(t.pct) } as React.CSSProperties} /></span>
                   <span className="lh-pct">{t.pct}%</span>
                 </button>
               </li>

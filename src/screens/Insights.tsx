@@ -5,7 +5,7 @@ import { recall, cramKeys, forecast, heatmap, leeches, mastery, missReasons, tim
 import { startDrill } from '../drill'
 import { go, type Settings } from '../settings'
 import { IX } from '../ui/Icons'
-import { topicColor } from '../ui/topic'
+import { masteryColor } from '../ui/topic'
 import { MiniRing, Spark } from '../ui/MiniCharts'
 import { db } from '../core/db'
 
@@ -65,8 +65,8 @@ export default function Insights({ settings }: { settings: Settings }) {
                     return (
                       <button key={t.topic} onClick={async () => startDrill(await topicKeys(t.topic, new Date()), t.topic)}
                         style={{ position: 'relative', overflow: 'hidden', background: 'var(--soft)', color: fg, borderRadius: 18, padding: '12px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, textAlign: 'left' }}>
-                        <span aria-hidden="true" className="mastery-fill" style={{ width: grown ? `${t.pct ?? 0}%` : 0, transitionDelay: `${i * 60}ms`, '--full': `${10000 / Math.max(1, t.pct ?? 1)}%` } as React.CSSProperties} />
-                        <span style={{ position: 'relative', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 6 }}><span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: '50%', flex: 'none', background: topicColor(t.topic) }} />{t.topic}</span>
+                        <span aria-hidden="true" className="mastery-fill" style={{ width: grown ? `${t.pct ?? 0}%` : 0, transitionDelay: `${i * 60}ms`, '--m': masteryColor(t.pct) } as React.CSSProperties} />
+                        <span style={{ position: 'relative', fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'flex', alignItems: 'center', gap: 6 }}>{t.topic}</span>
                         <span style={{ position: 'relative', fontVariantNumeric: 'tabular-nums' }}>{t.pct === undefined ? `${t.reviews} rev` : `${t.pct}%`}</span>
                       </button>
                     )

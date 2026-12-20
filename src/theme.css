@@ -528,7 +528,7 @@ h1, h2, .lh-headline { letter-spacing: -.03em; }
 .lh-hero:has(.hero-more) { transform: none !important; }
 
 /* Mastery: red → yellow → green across the full bar; the fill reveals up to the score */
-.mastery-fill { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #E5484D, #F5C542 50%, #30A46C); background-size: var(--full, 100%) 100%; opacity: .42; transition: width .9s cubic-bezier(.2,.9,.3,1); border-radius: inherit; }
+.mastery-fill { position: absolute; left: 0; top: 0; bottom: 0; background: var(--m, var(--accent)); opacity: .3; transition: width .9s cubic-bezier(.2,.9,.3,1); border-radius: inherit; }
 .lh-meter { position: relative; }
 .lh-meter .mastery-fill { opacity: 1; }
 
