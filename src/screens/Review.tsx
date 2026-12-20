@@ -117,8 +117,13 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
   }, [why, settings.studyFocus])
   const [leech, setLeech] = useState<CardRow>()
   const [related, setRelated] = useState(false)
-  useEffect(() => { if (!why) return; const t = setTimeout(() => setWhy(undefined), 9000); return () => clearTimeout(t) }, [why])
   const tagWhy = (w: Why) => { if (why) db.revlog.update(why.id, { why: w }); setWhy(undefined) }
+  // With the Up next rail on screen, the question takes over the rail instead of covering the card
+  const [wide, setWide] = useState(() => matchMedia('(min-width: 1280px)').matches)
+  useEffect(() => { const m = matchMedia('(min-width: 1280px)'), on = () => setWide(m.matches); m.addEventListener('change', on); return () => m.removeEventListener('change', on) }, [])
+  const inRail = wide && !settings.studyFocus
+  // It doesn't cover the card in the rail, so it can wait a little longer before tucking away
+  useEffect(() => { if (!why) return; const t = setTimeout(() => setWhy(undefined), inRail ? 14000 : 9000); return () => clearTimeout(t) }, [why, inRail])
   const [scale, setScaleState] = useState(1)
   const [face, setFaceState] = useState<Face>('clean')
   const [skin, setSkinState] = useState<Skin>('default')
@@ -285,8 +290,8 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
       ) : card ? (
         <Body key={`${card.key}:${seq}`} card={card} intervals={intervals} onGrade={onGrade} timer={timer} left={queue?.length ?? 0} />
       ) : <SkeletonCard />}
-      {card && <UpNext queue={queue} remainingMs={pomo.remainingMs} progress={progress} focus={pomo.phase === 'focus'} block={pomo.block} focusMin={min} />}
-      {why && (
+      {card && <UpNext queue={queue} remainingMs={pomo.remainingMs} progress={progress} focus={pomo.phase === 'focus'} block={pomo.block} focusMin={min} ask={why && inRail ? { id: why.id, pick: tagWhy, skip: () => setWhy(undefined) } : undefined} />}
+      {why && !inRail && (
         <aside key={why.id} className="why-panel" style={whyAt} role="group" aria-label="What happened with this card?">
           <span className="why-title">What happened?</span>
           <div className="why-opts">

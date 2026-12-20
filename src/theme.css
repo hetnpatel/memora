@@ -719,6 +719,46 @@ button.side-me:hover { background: color-mix(in srgb, var(--card) 80%, transpare
   .un-sub { font-size: 12.5px; color: var(--muted); }
 }
 @media (min-width: 1280px) and (prefers-reduced-motion: reduce) { .up-next { animation: none; } .un-track span { transition: none; } }
+/* Up next rail flips over to ask "What happened?" after Again */
+@media (min-width: 1280px) {
+  .up-next { perspective: 1400px; }
+  .un-inner { display: grid; height: 100%; transform-style: preserve-3d; transition: transform .7s cubic-bezier(.3,.9,.25,1); }
+  .up-next.asking .un-inner { transform: rotateY(180deg); }
+  .un-face { grid-area: 1 / 1; min-height: 0; display: flex; flex-direction: column; gap: 20px; -webkit-backface-visibility: hidden; backface-visibility: hidden; }
+  .un-back { transform: rotateY(180deg); }
+  .un-ask { flex: 1; position: relative; overflow: hidden; display: flex; flex-direction: column; gap: 6px;
+    background: color-mix(in srgb, color-mix(in srgb, var(--accent) 9%, var(--card)) 70%, transparent); }
+  .un-q { margin: 6px 0 0; font-size: 24px; font-weight: 500; letter-spacing: -.02em; line-height: 1.15; }
+  .un-hint { margin: 0 0 14px; font-size: 13.5px; line-height: 1.45; color: var(--muted); }
+  .un-opts { display: flex; flex-direction: column; gap: 10px; }
+  .un-opts button { display: flex; align-items: center; gap: 14px; width: 100%; text-align: left; padding: 14px; border-radius: 18px; cursor: pointer; font: inherit; color: var(--text);
+    background: color-mix(in srgb, var(--card) 72%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 22%, var(--line));
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.55); transition: transform .18s, background .2s, border-color .2s, box-shadow .2s; }
+  .up-next.asking .un-opts button { animation: un-opt .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(.32s + var(--i) * 70ms); }
+  .un-opts button:hover { transform: translateY(-1px); background: color-mix(in srgb, var(--accent) 22%, var(--card)); border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+    box-shadow: 0 12px 24px -16px color-mix(in srgb, var(--accent) 70%, transparent), inset 0 1px 0 rgba(255,255,255,.6); }
+  .un-opts button:active { transform: scale(.98); }
+  .un-opts button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+  .un-ico { width: 38px; height: 38px; flex: none; display: grid; place-items: center; border-radius: 12px; background: color-mix(in srgb, var(--accent) 24%, var(--card)); color: color-mix(in srgb, var(--accent) 45%, var(--text)); }
+  .un-opt-t { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .un-opt-t b { font-weight: 500; font-size: 15.5px; }
+  .un-opt-t span { font-size: 12.5px; color: var(--muted); line-height: 1.35; }
+  .un-skip { margin-top: auto; align-self: center; padding: 10px 22px; border-radius: 999px; border: 0; background: transparent; color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; }
+  .un-skip:hover { background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); }
+  .un-drain { position: absolute; left: 24px; right: 24px; bottom: 0; height: 2px; border-radius: 2px; background: color-mix(in srgb, var(--accent) 70%, var(--text)); transform-origin: left; transform: scaleX(0); }
+  .up-next.asking .un-drain { animation: un-drain 14s linear both; }
+  [data-theme='dark'] .un-ask { background: color-mix(in srgb, color-mix(in srgb, var(--accent) 12%, #1b1d22) 78%, transparent); }
+  [data-theme='dark'] .un-opts button { background: color-mix(in srgb, var(--accent) 12%, #1b1d22); border-color: color-mix(in srgb, var(--accent) 26%, rgba(255,255,255,.08)); box-shadow: inset 0 1px 0 rgba(255,255,255,.05); }
+  [data-theme='dark'] .un-opts button:hover { background: color-mix(in srgb, var(--accent) 24%, #1b1d22); }
+}
+@keyframes un-opt { from { opacity: 0; transform: translateX(10px); } to { opacity: 1; transform: none; } }
+@keyframes un-drain { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@media (min-width: 1280px) and (prefers-reduced-motion: reduce) {
+  .un-inner { transition: none; transform: none !important; }
+  .un-face, .un-back { transform: none; transition: opacity .2s; }
+  .un-back { opacity: 0; } .up-next.asking .un-back { opacity: 1; } .up-next.asking .un-front { opacity: 0; }
+  .up-next.asking .un-opts button, .up-next.asking .un-drain { animation: none; }
+}
 
 /* Laptop study: the toolbar and time bar run across both the card and the Up next column */
 @media (min-width: 1280px) { .page.study > .review-head, .page.study > .time-bar { width: calc(100% + var(--gap) + var(--rail)); box-sizing: border-box; } }
