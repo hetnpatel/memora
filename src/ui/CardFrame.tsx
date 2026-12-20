@@ -52,13 +52,14 @@ ${fit ? '<style>html,body{height:100%}body{display:flex;align-items:center;justi
 /* Normalize deck styling that fights Memora's layout: pixel line heights that overlap once text is enlarged,
    fixed heights, floats, pinned elements and narrow or left-aligned blocks that pull text off center.
    Image occlusion (Memora's and the Anki add-on's) keeps its own positioning. */
-body :not(sub):not(sup):not(.io-occ):not(.io-occ *):not(.io):not(.io *){line-height:inherit!important}
+body :not(sub):not(sup):not(.iso):not(.iso *):not(.io-occ):not(.io-occ *):not(.io):not(.io *){line-height:inherit!important}
 body :is(div,p,span,section,article,font,b,i,u,strong,em,a,li,blockquote):not(.io-occ):not(.io-occ *):not(.io):not(.io *){height:auto!important;max-height:none!important;min-height:0!important;float:none!important;position:static!important}
 body :is(div,p,section,article,blockquote):not(.io-occ):not(.io-occ *):not(.io):not(.io *){width:auto!important;max-width:100%!important;margin-left:0!important;margin-right:0!important;text-align:center!important}
 body :is(ul,ol){display:inline-block;text-align:left!important;margin:.35em auto!important;padding-left:1.25em!important}
 body li{text-align:left!important}
 body table{margin-left:auto!important;margin-right:auto!important}
-.fit :not(sub):not(sup):not(math):not(math *):not(.io-occ):not(.io-occ *):not(.io):not(.io *){font-size:1em!important}
+.fit :not(sub):not(sup):not(math):not(math *):not(.iso):not(.iso *):not(.io-occ):not(.io-occ *):not(.io):not(.io *){font-size:1em!important}
+.iso{display:inline-flex!important;flex-direction:column;align-items:flex-end;vertical-align:.72em;font-size:.6em!important;line-height:1.08!important;margin-right:.08em}.iso>span{display:block!important;line-height:1.08!important}
 .fit :is(h1,h2,h3){font-size:1.2em!important}
 .fit hr~*,.fit #answer~*,.fit #extra,.fit .extra,.fit hr~* *,.fit #extra *,.fit .extra *{font-size:.7em!important}
 .fit hr~* *,.fit #extra *,.fit .extra *{font-size:1em!important}

@@ -17,13 +17,18 @@ async function noteText(): Promise<Map<number, string>> {
   return textCache
 }
 
-/** Text search over note fields, or `tag:x` over tags (case-insensitive). The word "suspended" lists suspended cards. */
+/** Text search over note fields, `tag:x` over tags, `deck:x` over decks (case-insensitive), or one of the words
+ * flagged, suspended, is:new, is:due, is:leech. */
 export async function searchCards(query: string, limit = 50): Promise<Hit[]> {
   const q = query.trim().toLowerCase()
   if (!q) return []
   let cards: CardRow[]
   if (q === 'flagged') cards = await db.cards.filter((c) => !!c.flagged).limit(limit).toArray()
   else if (q === 'suspended') cards = await db.cards.filter((c) => !!c.suspended).limit(limit).toArray()
+  else if (q === 'is:new') cards = await db.cards.filter((c) => !c.fsrs && c.due !== -1).limit(limit).toArray()
+  else if (q === 'is:due') { const now = Date.now(); cards = await db.cards.filter((c) => !!c.fsrs && c.due !== -1 && c.due <= now).limit(limit).toArray() }
+  else if (q === 'is:leech') cards = await db.cards.filter((c) => c.lapses >= 4 && c.due !== -1).limit(limit).toArray()
+  else if (q.startsWith('deck:')) { const d = q.slice(5); cards = await db.cards.filter((c) => c.deck.toLowerCase().startsWith(d)).limit(limit).toArray() }
   else if (q.startsWith('tag:')) { const t = q.slice(4); cards = await db.cards.filter((c) => c.tags.some((x) => x.toLowerCase().includes(t))).limit(limit).toArray() }
   else {
     const nids: number[] = []
@@ -63,4 +68,25 @@ export async function resolveFlag(key: string, o: { fields?: { nid: number; valu
   if (!c) return
   const myNote = o.note?.trim() ? o.note.trim().slice(0, 2000) : undefined
   await db.cards.put({ ...c, flagged: false, myNote, ...(o.suspend ? { suspended: true, due: -1 } : {}) })
+}
+
+/** Counts for the Browse overview, in one pass over the cards. */
+export async function browseCounts(): Promise<{ total: number; fresh: number; due: number; flagged: number; suspended: number; leech: number }> {
+  const now = Date.now(), n = { total: 0, fresh: 0, due: 0, flagged: 0, suspended: 0, leech: 0 }
+  await db.cards.each((c) => {
+    n.total++
+    if (c.flagged) n.flagged++
+    if (c.due === -1) { n.suspended++; return }
+    if (!c.fsrs) n.fresh++; else if (c.due <= now) n.due++
+    if (c.lapses >= 4) n.leech++
+  })
+  return n
+}
+
+/** The newest notes' cards, for Browse before you type anything. */
+export async function recentCards(limit = 12): Promise<Hit[]> {
+  const notes = await db.notes.orderBy('id').reverse().limit(limit).toArray()
+  const cards = await db.cards.where('nid').anyOf(notes.map((n) => n.id)).toArray()
+  const byNote = new Map(notes.map((n) => [n.id, n.fields]))
+  return cards.sort((a, b) => b.nid - a.nid || a.ord - b.ord).slice(0, limit).map((c) => hit(c, byNote.get(c.nid) ?? []))
 }

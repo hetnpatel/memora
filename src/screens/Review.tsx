@@ -21,7 +21,7 @@ import { go, type Mode, type Settings } from '../settings'
 import { unsyncReview } from '../core/sync'
 import { drillKeys } from '../drill'
 import { ISearch, IUndo, IX } from '../ui/Icons'
-import { CalmScene, TimerRing } from '../ui/motion'
+import { DoneCheck, TimerRing } from '../ui/motion'
 import { cue } from '../core/cues'
 import { dayKey, kvGet, kvSet } from '../core/db'
 import Glance from './modes/Glance'
@@ -257,7 +257,7 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
       </div>
       {queue && queue.length === 0 ? (
         <section className="card" style={{ flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, textAlign: 'center' }}>
-          <CalmScene />
+          <DoneCheck />
           <div aria-hidden="true" style={{ position: 'fixed', inset: 0, overflow: 'hidden', pointerEvents: 'none' }}>{Array.from({ length: 18 }, (_, i) => <span key={i} className="confetti" style={{ left: `${(i * 41) % 100}%`, background: ['var(--accent)', 'var(--accent-soft)', 'var(--primary)'][i % 3], animationDelay: `${(i % 6) * 80}ms` }} />)}</div>
           <span className="big" style={{ fontSize: 56 }}>All done</span>
           <p className="muted" style={{ margin: 0 }}>Nothing due right now. Come back later or raise your new-card limit.</p>

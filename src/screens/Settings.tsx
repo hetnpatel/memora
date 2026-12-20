@@ -33,7 +33,7 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
   const nameBox = useRef<HTMLInputElement>(null)
   useEffect(() => { if (location.hash.includes('edit=name')) { nameBox.current?.focus(); nameBox.current?.select(); nameBox.current?.scrollIntoView({ block: 'center' }) } }, [])
   return (
-    <main className="page" style={{ maxWidth: 640 }}>
+    <main className="page settings-page">
       <header className="row" style={{ justifyContent: 'space-between' }}>
         <h1 style={{ margin: 0, fontSize: 30, fontWeight: 400 }}>Settings</h1>
         <span className="row" style={{ gap: 8 }}>
@@ -50,6 +50,7 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
             onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur() }} />
         </label>
       </section>
+      <div className="settings-cols">
       <section className="card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
         <div className="row" style={{ gap: 10 }}>
           <button className="btn btn-soft" style={{ flex: 1, background: 'var(--soft)' }} onClick={() => go('/import')}>Import a deck</button>
@@ -112,6 +113,7 @@ export default function SettingsScreen({ settings: s, update }: { settings: Sett
       <ResetButton onReset={() => update({ ...DEFAULTS, deck: s.deck, examDate: s.examDate })} />
       <SyncPanel />
       <BuddiesPanel />
+      </div>
     </main>
   )
 }

@@ -1,6 +1,6 @@
 import { IO_MODEL, renderOcclusion } from './occlusion'
 import DOMPurify from 'dompurify'
-import { renderMath } from './math'
+import { renderMath, stackIsotopes } from './math'
 import { db, type CardRow } from './db'
 import { renderCard, safeDecode, typeField } from './render'
 
@@ -50,5 +50,5 @@ export async function loadCard(c: CardRow, opts: { reverse?: boolean } = {}): Pr
   // your own note on this card (added from the flag inbox), shown under the answer
   const mine = c.myNote ? `<div class="my-note" style="margin-top:18px;padding:12px 14px;border-radius:12px;background:rgba(255,159,28,.12);font-size:.8em;text-align:left"><b>Your note</b><br>${c.myNote.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br>')}</div>` : ''
   if (model.id === IO_MODEL) return { key: c.key, q: clean(renderOcclusion(note.fields, c.ord, 'q', url)), a: clean(renderOcclusion(note.fields, c.ord, 'a', url) + mine), css: '', tags: c.tags, isNew: !c.fsrs }
-  return { key: c.key, q: clean(renderMath(renderCard(model, note, c.ord, 'q', url))), a: clean(renderMath(renderCard(model, note, c.ord, 'a', url)) + mine), css: model.css, typeAnswer, tags: c.tags, isNew: !c.fsrs }
+  return { key: c.key, q: clean(renderMath(stackIsotopes(renderCard(model, note, c.ord, 'q', url)))), a: clean(renderMath(stackIsotopes(renderCard(model, note, c.ord, 'a', url))) + mine), css: model.css, typeAnswer, tags: c.tags, isNew: !c.fsrs }
 }

@@ -67,21 +67,14 @@ export function Splash() {
   )
 }
 
-/** A quiet landscape for "all caught up": hills, a drifting cloud, and the sun by day or the moon and stars at night. */
-export function CalmScene({ size = 220 }: { size?: number }) {
-  const night = ['evening', 'night'].includes(document.documentElement.dataset.daypart ?? '')
+/** "All done": a ring draws itself, a checkmark strokes in, and a small ring of sparks bursts out once. */
+export function DoneCheck({ size = 132 }: { size?: number }) {
   return (
-    <svg className="calm-scene" width={size} height={size * 0.62} viewBox="0 0 220 136" aria-hidden="true">
-      <defs><clipPath id="cs-clip"><rect width="220" height="136" rx="28" /></clipPath></defs>
-      <g clipPath="url(#cs-clip)">
-        <rect width="220" height="136" fill={night ? '#1D2130' : 'color-mix(in srgb, var(--accent) 14%, #F7F4EE)'} />
-        {night && [[30, 24], [62, 14], [150, 20], [186, 36], [118, 34], [200, 12]].map(([x, y], i) => <circle key={i} className="cs-star" cx={x} cy={y} r={1.3} fill="#F3EDE2" style={{ animationDelay: `${i * 0.6}s` }} />)}
-        <circle className="cs-orb" cx="158" cy="44" r="17" fill={night ? '#F3EDE2' : 'var(--accent)'} />
-        {night && <circle cx="165" cy="39" r="15" fill="#1D2130" />}
-        <g className="cs-cloud" fill={night ? 'rgba(243,237,226,.16)' : 'rgba(255,255,255,.85)'}><ellipse cx="60" cy="40" rx="20" ry="8" /><ellipse cx="74" cy="35" rx="13" ry="9" /></g>
-        <path d="M0 98 C40 76 78 80 112 94 S180 84 220 92 V136 H0Z" fill={night ? '#2A3042' : 'color-mix(in srgb, var(--accent) 30%, #E9E2D3)'} />
-        <path d="M0 112 C46 98 96 104 140 114 S196 108 220 112 V136 H0Z" fill={night ? '#353C52' : 'color-mix(in srgb, var(--accent) 48%, #DCCFB8)'} />
-      </g>
+    <svg className="done-check" width={size} height={size} viewBox="0 0 120 120" aria-hidden="true">
+      <circle className="dc-fill" cx="60" cy="60" r="40" />
+      <circle className="dc-ring" cx="60" cy="60" r="40" pathLength={1} />
+      <path className="dc-tick" d="M42 61 L55 74 L79 48" pathLength={1} />
+      {Array.from({ length: 8 }, (_, i) => { const a = (i / 8) * Math.PI * 2; return <circle key={i} className="dc-spark" cx={60 + Math.cos(a) * 50} cy={60 + Math.sin(a) * 50} r="2.6" style={{ ['--dx' as string]: `${Math.cos(a) * 10}px`, ['--dy' as string]: `${Math.sin(a) * 10}px` }} /> })}
     </svg>
   )
 }

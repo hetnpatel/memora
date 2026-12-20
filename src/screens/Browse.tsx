@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { searchCards, setSuspended, toggleFlag, updateNote, type Hit } from '../core/browse'
+import { searchCards, setSuspended, toggleFlag, updateNote, type Hit, recentCards } from '../core/browse'
 import { cardHistory } from '../core/study'
 import type { RevRow } from '../core/db'
 
@@ -9,6 +9,7 @@ import { go } from '../settings'
 import { IX } from '../ui/Icons'
 import { EmptyArt } from '../ui/motion'
 import FlagInbox from './FlagInbox'
+import BrowseSide from './BrowseSide'
 
 const STATUS: Record<Hit['status'], string> = { new: 'New', review: 'Learning', suspended: 'Suspended' }
 
@@ -25,7 +26,8 @@ export default function Browse() {
   useEffect(() => { db.cards.filter((c) => !!c.flagged).count().then(setFlagN) }, [tab])
 
   const run = (text = q) => searchCards(text).then(setHits)
-  useEffect(() => { const t = setTimeout(() => (q.trim() ? run() : setHits(undefined)), 250); return () => clearTimeout(t) }, [q]) // eslint-disable-line react-hooks/exhaustive-deps
+  // before you type, show the newest cards so the page is never empty
+  useEffect(() => { const t = setTimeout(() => (q.trim() ? run() : recentCards().then(setHits)), q.trim() ? 250 : 0); return () => clearTimeout(t) }, [q]) // eslint-disable-line react-hooks/exhaustive-deps
 
   async function openEdit(nid: number) {
     const note = await db.notes.get(nid)
@@ -34,7 +36,7 @@ export default function Browse() {
   }
 
   return (
-    <main className="page" style={{ maxWidth: 720 }}>
+    <main className="page browse-page">
       <header className="row" style={{ justifyContent: 'space-between' }}>
         <h1 style={{ margin: 0, fontSize: 30, fontWeight: 400 }}>Browse</h1>
         <button className="pill btn-soft nav-close" aria-label="Close" onClick={() => go('/')}><IX /></button>
@@ -43,13 +45,16 @@ export default function Browse() {
         <button role="tab" aria-selected={tab === 'search'} onClick={() => setTab('search')}>Search</button>
         <button role="tab" aria-selected={tab === 'flagged'} onClick={() => setTab('flagged')}>Flagged{flagN ? <span className="seg-n">{flagN}</span> : null}</button>
       </div>
+      <div className="browse-grid">
+      <div className="browse-main">
       {tab === 'flagged' ? <FlagInbox onCount={setFlagN} /> : <>
       <label style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <span className="muted" style={{ fontSize: 13 }}>Search card text, or type tag:Renal or suspended</span>
+        <span className="muted" style={{ fontSize: 13 }}>Search card text, or try tag:Renal, deck:AnKing, is:new, is:due, is:leech</span>
         <input type="search" autoFocus={tab === 'search'} value={q} onChange={(e) => setQ(e.target.value)} placeholder="loop of Henle"
           style={{ padding: '14px 16px', borderRadius: 18, border: '1px solid var(--line)', background: 'var(--card)', fontSize: 17 }} />
       </label>
-      {hits && hits.length === 0 && <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: 24 }}><EmptyArt kind="search" /><p className="muted" style={{ margin: 0 }}>No cards match. Try fewer words or a tag.</p></div>}
+      {!q.trim() && hits && hits.length > 0 && <p className="un-label" style={{ margin: '6px 0 -4px' }}>Recently added</p>}
+      {q.trim() !== '' && hits && hits.length === 0 && <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: 24 }}><EmptyArt kind="search" /><p className="muted" style={{ margin: 0 }}>No cards match. Try fewer words or a tag.</p></div>}
       <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
         {hits?.map((h) => (
           <li key={h.key} className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -75,6 +80,9 @@ export default function Browse() {
         ))}
       </ul>
       </>}
+      </div>
+      <BrowseSide active={q.trim().toLowerCase()} onPick={(v) => { setTab('search'); setQ(v) }} />
+      </div>
       {edit && (
         <div className="more-scrim" style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }} onClick={(e) => e.target === e.currentTarget && setEdit(undefined)}>
           <section role="dialog" aria-label="Edit note" className="card" style={{ width: '100%', maxWidth: 640, borderRadius: '28px 28px 0 0', padding: 22, display: 'flex', flexDirection: 'column', gap: 12, maxHeight: '85vh', overflow: 'auto' }}>

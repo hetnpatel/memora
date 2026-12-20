@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { flaggedInbox, resolveFlag } from '../core/browse'
 import { topicOf } from '../core/insights'
-import { CalmScene } from '../ui/motion'
+import { DoneCheck } from '../ui/motion'
 
 type Item = Awaited<ReturnType<typeof flaggedInbox>>[number]
 
@@ -17,7 +17,7 @@ export default function FlagInbox({ onCount }: { onCount: (n: number) => void })
   useEffect(() => { if (cur) { setFields([...cur.fields]); setNote(cur.card.myNote ?? '') } }, [cur?.card.key]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!items) return null
   if (!cur) return (
-    <div className="inbox-empty"><CalmScene size={180} /><p style={{ margin: 0, fontWeight: 500 }}>Inbox clear</p><p className="muted" style={{ margin: 0, fontSize: 14 }}>Flag a card while you study (press F on a laptop) and it lands here to fix later.</p></div>
+    <div className="inbox-empty"><DoneCheck size={110} /><p style={{ margin: 0, fontWeight: 500 }}>Inbox clear</p><p className="muted" style={{ margin: 0, fontSize: 14 }}>Flag a card while you study (press F on a laptop) and it lands here to fix later.</p></div>
   )
   const changed = fields.some((f, k) => f !== cur.fields[k])
   const done = async (o: Parameters<typeof resolveFlag>[1]) => { await resolveFlag(cur.card.key, o); await load() }
