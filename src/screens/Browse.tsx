@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { searchCards, setSuspended, toggleFlag, updateNote, type Hit, recentCards } from '../core/browse'
+import { searchCards, setSuspended, toggleFlag, updateNote, type Hit, recentCards, bulkUpdate } from '../core/browse'
 import { cardHistory } from '../core/study'
 import type { RevRow } from '../core/db'
 
@@ -26,6 +26,21 @@ export default function Browse() {
   useEffect(() => { db.cards.filter((c) => !!c.flagged).count().then(setFlagN) }, [tab])
 
   const run = (text = q) => searchCards(text).then(setHits)
+  // Select mode: pick several cards, then flag, suspend or move them in one go
+  const [sel, setSel] = useState<Set<string>>()
+  const [moving, setMoving] = useState(false)
+  const [dest, setDest] = useState('')
+  const [deckNames, setDeckNames] = useState<string[]>([])
+  const [toast, setToast] = useState('')
+  useEffect(() => { if (moving) db.cards.orderBy('deck').uniqueKeys().then((k) => setDeckNames(k as string[])) }, [moving])
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 2600); return () => clearTimeout(t) }, [toast])
+  const refresh = () => (q.trim() ? run() : recentCards().then(setHits))
+  const pick = (key: string) => setSel((s0) => { const n = new Set(s0); if (n.has(key)) n.delete(key); else n.add(key); return n })
+  const apply = async (o: Parameters<typeof bulkUpdate>[1], verb: string) => {
+    if (!sel?.size) return
+    try { const n = await bulkUpdate([...sel], o); setToast(`${verb} ${n} ${n === 1 ? 'card' : 'cards'}`); setMoving(false); setDest(''); setSel(new Set()); refresh() }
+    catch (e) { setToast(e instanceof Error ? e.message : 'Could not update those cards') }
+  }
   // before you type, show the newest cards so the page is never empty
   useEffect(() => { const t = setTimeout(() => (q.trim() ? run() : recentCards().then(setHits)), q.trim() ? 250 : 0); return () => clearTimeout(t) }, [q]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -53,23 +68,29 @@ export default function Browse() {
         <input type="search" autoFocus={tab === 'search'} value={q} onChange={(e) => setQ(e.target.value)} placeholder="loop of Henle"
           style={{ padding: '14px 16px', borderRadius: 18, border: '1px solid var(--line)', background: 'var(--card)', fontSize: 17 }} />
       </label>
-      {!q.trim() && hits && hits.length > 0 && <p className="un-label" style={{ margin: '6px 0 -4px' }}>Recently added</p>}
+      {hits && hits.length > 0 && (
+        <div className="row" style={{ justifyContent: 'space-between', margin: '6px 0 -4px' }}>
+          <p className="un-label" style={{ margin: 0 }}>{q.trim() ? `${hits.length}${hits.length >= 50 ? '+' : ''} ${hits.length === 1 ? 'card' : 'cards'}` : 'Recently added'}</p>
+          <button className="lh-link" onClick={() => { setSel(sel ? undefined : new Set()); setMoving(false) }}>{sel ? 'Done' : 'Select'}</button>
+        </div>
+      )}
       {q.trim() !== '' && hits && hits.length === 0 && <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, padding: 24 }}><EmptyArt kind="search" /><p className="muted" style={{ margin: 0 }}>No cards match. Try fewer words or a tag.</p></div>}
       <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 8 }}>
         {hits?.map((h) => (
-          <li key={h.key} className="card" style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <li key={h.key} className={`card hit${sel?.has(h.key) ? ' picked' : ''}`} style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }} onClick={sel ? () => pick(h.key) : undefined}>
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
-              <span style={{ fontWeight: 500 }}>{h.front || '(image card)'}</span>
+              {sel && <input type="checkbox" className="hit-check" aria-label={`Select ${h.front || 'image card'}`} checked={sel.has(h.key)} onChange={() => pick(h.key)} onClick={(e) => e.stopPropagation()} />}
+              <span style={{ fontWeight: 500, flex: 1 }}>{h.front || '(image card)'}</span>
               {h.flagged && <span aria-label="Flagged" style={{ color: 'var(--accent)' }}>●</span>}
             </div>
             <div className="row muted" style={{ fontSize: 13, justifyContent: 'space-between', flexWrap: 'wrap' }}>
               <span>{h.deck.split('::').pop()} · {STATUS[h.status]}</span>
-              <span className="row" style={{ gap: 6 }}>
-                <button className="pill" style={{ background: 'var(--soft)', padding: '8px 12px', minHeight: 36 }} onClick={async () => { await toggleFlag(h.key); run() }}>{h.flagged ? 'Unflag' : 'Flag'}</button>
-                <button className="pill" style={{ background: 'var(--soft)', padding: '8px 12px', minHeight: 36 }} onClick={async () => { await setSuspended(h.key, h.status !== 'suspended'); run() }}>{h.status === 'suspended' ? 'Unsuspend' : 'Suspend'}</button>
+              {!sel && <span className="row" style={{ gap: 6 }}>
+                <button className="pill" style={{ background: 'var(--soft)', padding: '8px 12px', minHeight: 36 }} onClick={async () => { await toggleFlag(h.key); refresh() }}>{h.flagged ? 'Unflag' : 'Flag'}</button>
+                <button className="pill" style={{ background: 'var(--soft)', padding: '8px 12px', minHeight: 36 }} onClick={async () => { await setSuspended(h.key, h.status !== 'suspended'); refresh() }}>{h.status === 'suspended' ? 'Unsuspend' : 'Suspend'}</button>
                 <button className="pill" style={{ background: 'var(--soft)', padding: '8px 12px', minHeight: 36 }} onClick={() => openEdit(h.nid)}>Edit</button>
                 <button className="pill" aria-expanded={hist?.key === h.key} style={{ background: 'var(--soft)', padding: '8px 12px', minHeight: 36 }} onClick={async () => setHist(hist?.key === h.key ? undefined : { key: h.key, rows: await cardHistory(h.key) })}>History</button>
-              </span>
+              </span>}
             </div>
             {hist?.key === h.key && (hist.rows.length ? (
               <ol style={{ margin: 0, padding: 0, listStyle: 'none', fontSize: 13, display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -83,6 +104,27 @@ export default function Browse() {
       </div>
       <BrowseSide active={q.trim().toLowerCase()} onPick={(v) => { setTab('search'); setQ(v) }} />
       </div>
+      {sel && (
+        <div className="bulk-bar" role="toolbar" aria-label="Selected cards">
+          <span className="bulk-n">{sel.size} selected</span>
+          <button onClick={() => setSel(new Set(hits?.map((h) => h.key)))}>Select all</button>
+          {moving ? (
+            <form className="bulk-move" onSubmit={(e) => { e.preventDefault(); apply({ deck: dest }, 'Moved') }}>
+              <input autoFocus list="bulk-decks" value={dest} maxLength={200} placeholder="Deck, e.g. Step 1::Renal" aria-label="Move to deck" onChange={(e) => setDest(e.target.value)} />
+              <datalist id="bulk-decks">{deckNames.map((d) => <option key={d} value={d} />)}</datalist>
+              <button type="submit" className="primary" disabled={!sel.size || !dest.trim()}>Move</button>
+              <button type="button" onClick={() => setMoving(false)}>Cancel</button>
+            </form>
+          ) : <>
+            <button disabled={!sel.size} onClick={() => apply({ flag: true }, 'Flagged')}>Flag</button>
+            <button disabled={!sel.size} onClick={() => apply({ flag: false }, 'Unflagged')}>Unflag</button>
+            <button disabled={!sel.size} onClick={() => apply({ suspend: true }, 'Suspended')}>Suspend</button>
+            <button disabled={!sel.size} onClick={() => apply({ suspend: false }, 'Unsuspended')}>Unsuspend</button>
+            <button disabled={!sel.size} className="primary" onClick={() => setMoving(true)}>Move…</button>
+          </>}
+        </div>
+      )}
+      {toast && <p className="bulk-toast" role="status">{toast}</p>}
       {edit && (
         <div className="more-scrim" style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'center' }} onClick={(e) => e.target === e.currentTarget && setEdit(undefined)}>
           <section role="dialog" aria-label="Edit note" className="card" style={{ width: '100%', maxWidth: 640, borderRadius: '28px 28px 0 0', padding: 22, display: 'flex', flexDirection: 'column', gap: 12, maxHeight: '85vh', overflow: 'auto' }}>

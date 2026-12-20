@@ -2,7 +2,7 @@ import { topicColor } from '../ui/topic'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { X } from 'lucide-react'
 import { loadCard, type CardView } from '../core/cardview'
-import { scaleFor, setScale, faceFor, setFace, type Face } from '../core/textscale'
+import { scaleFor, setScale, faceFor, setFace, type Face, skinFor, setSkin, type Skin } from '../core/textscale'
 import { interleave } from '../core/scheduler'
 import { topicOf } from '../core/insights'
 import { Roll, SkeletonCard } from '../ui/motion'
@@ -109,11 +109,12 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
   const tagWhy = (w: Why) => { if (why) db.revlog.update(why.id, { why: w }); setWhy(undefined) }
   const [scale, setScaleState] = useState(1)
   const [face, setFaceState] = useState<Face>('clean')
-  const applyScale = (deck: string) => { const v = scaleFor(deck), f = faceFor(deck); setScaleState(v); setFaceState(f); document.documentElement.style.setProperty('--card-scale', String(v)); document.documentElement.dataset.cardFace = f; dispatchEvent(new Event('memora:cardscale')) }
+  const [skin, setSkinState] = useState<Skin>('default')
+  const applyScale = (deck: string) => { const v = scaleFor(deck), f = faceFor(deck), k = skinFor(deck); setScaleState(v); setFaceState(f); setSkinState(k); document.documentElement.style.setProperty('--card-scale', String(v)); document.documentElement.dataset.cardFace = f; document.documentElement.dataset.cardSkin = k; dispatchEvent(new Event('memora:cardscale')) }
   const [textOpen, setTextOpen] = useState(false)
-  const pickText = (o: { size?: number; face?: Face }) => { const c = queue?.[0]; if (!c) return; if (o.size !== undefined) setScale(c.deck, o.size); if (o.face) setFace(c.deck, o.face); applyScale(c.deck) }
+  const pickText = (o: { size?: number; face?: Face; skin?: Skin }) => { const c = queue?.[0]; if (!c) return; if (o.size !== undefined) setScale(c.deck, o.size); if (o.face) setFace(c.deck, o.face); if (o.skin) setSkin(c.deck, o.skin); applyScale(c.deck) }
   useEffect(() => { if (!textOpen) return; const away = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest('.text-btn')) setTextOpen(false) }; addEventListener('pointerdown', away); return () => removeEventListener('pointerdown', away) }, [textOpen])
-  useEffect(() => () => { delete document.documentElement.dataset.cardFace }, [])
+  useEffect(() => () => { delete document.documentElement.dataset.cardFace; delete document.documentElement.dataset.cardSkin }, [])
   const cycleScale = () => { const c = queue?.[0]; if (!c) return; const order = [1, 0.85, 0.7, 1.15], v = order[(order.indexOf(scale) + 1) % order.length]; setScale(c.deck, v); applyScale(c.deck) }
   const onGrade = useCallback(async (r: Rating) => {
     const c = queue?.[0]
@@ -215,7 +216,7 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
   if (recap) return recap
   const Body = mode === 'audio' ? Audio : mode === 'classic' ? Classic : Glance
   return (
-    <main className={`page study${settings.studyFocus ? ' focus-mode' : ''}`} style={{ height: '100%', position: 'relative', ['--topic-color' as string]: topic ? topicColor(topic) : undefined }}>
+    <main data-skin={skin} className={`page study${settings.studyFocus ? ' focus-mode' : ''}`} style={{ height: '100%', position: 'relative', ['--topic-color' as string]: topic ? topicColor(topic) : undefined }}>
       {pomo.phase === 'focus' && <div className="ambience" aria-hidden="true" />}
       {pomo.phase === 'focus' && !dismissed && shouldSuggestBreak(ratings, min * 60_000 - pomo.remainingMs) && (
         <div className="card row" role="status" style={{ padding: '10px 12px', gap: 8, justifyContent: 'space-between', background: 'var(--accent-soft)', color: 'var(--on-soft)' }}>
@@ -239,8 +240,9 @@ export default function Review({ settings, q, update }: { settings: Settings; q:
             <button className="pill glass" aria-expanded={textOpen} aria-label={`Text for this deck: ${Math.round(scale * 100)}%, ${face}`} title="Text size and style for this deck" onClick={() => setTextOpen(!textOpen)} style={{ fontWeight: 600 }}>Aa{scale !== 1 && <span style={{ fontSize: 12, fontWeight: 400, marginLeft: 4 }}>{Math.round(scale * 100)}%</span>}</button>
             {textOpen && (
               <span className="sound-pop text-pop" role="dialog" aria-label="Text for this deck">
-                <span className="sound-pop-head"><span>Text for this deck</span></span>
+                <span className="sound-pop-head"><span>Card and text for this deck</span></span>
                 <span className="chips" role="group" aria-label="Size">{([[0.7, 'S'], [0.85, 'M'], [1, 'Auto'], [1.15, 'L']] as const).map(([v, l]) => <button key={v} aria-pressed={scale === v} onClick={() => pickText({ size: v })}>{l}</button>)}</span>
+                <span className="chips skin-chips" role="group" aria-label="Card">{([['default', 'App'], ['paper', 'Paper'], ['slate', 'Slate'], ['tint', 'Tint']] as const).map(([v, l]) => <button key={v} aria-pressed={skin === v} onClick={() => pickText({ skin: v })}><i className={`sw sw-${v}`} />{l}</button>)}</span>
                 <span className="chips face-chips" role="group" aria-label="Style">{([['clean', 'Clean', "'Geist',sans-serif"], ['reading', 'Reading', "'Iowan Old Style',Charter,Georgia,serif"], ['compact', 'Compact', "'Geist',sans-serif"]] as const).map(([v, l, ff]) => <button key={v} aria-pressed={face === v} onClick={() => pickText({ face: v })}><b style={{ fontFamily: ff, letterSpacing: v === 'compact' ? '-.02em' : undefined }}>Ag</b>{l}</button>)}</span>
               </span>
             )}

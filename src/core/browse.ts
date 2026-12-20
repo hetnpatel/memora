@@ -90,3 +90,19 @@ export async function recentCards(limit = 12): Promise<Hit[]> {
   const byNote = new Map(notes.map((n) => [n.id, n.fields]))
   return cards.sort((a, b) => b.nid - a.nid || a.ord - b.ord).slice(0, limit).map((c) => hit(c, byNote.get(c.nid) ?? []))
 }
+
+/** One change applied to many cards in a single transaction (Browse's select mode). Returns how many changed. */
+export async function bulkUpdate(keys: string[], o: { suspend?: boolean; flag?: boolean; deck?: string }): Promise<number> {
+  const deck = o.deck?.trim().replace(/\s*::\s*/g, '::')
+  if (o.deck !== undefined && !deck) throw new Error('Type a deck name')
+  return db.transaction('rw', db.cards, async () => {
+    const rows = (await db.cards.bulkGet(keys)).filter(Boolean) as CardRow[]
+    await db.cards.bulkPut(rows.map((c) => ({
+      ...c,
+      ...(o.flag !== undefined ? { flagged: o.flag } : {}),
+      ...(deck ? { deck: deck.slice(0, 200) } : {}),
+      ...(o.suspend === true ? { suspended: true, due: -1 } : o.suspend === false ? { suspended: false, due: c.fsrs ? stateOf(c).due.getTime() : 0 } : {}),
+    })))
+    return rows.length
+  })
+}

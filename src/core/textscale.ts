@@ -18,3 +18,14 @@ export function setFace(deck: string, f: Face) {
   if (f === 'clean') delete m[deck]; else m[deck] = f
   try { localStorage.setItem(FACE_KEY, JSON.stringify(m)) } catch { /* storage blocked */ }
 }
+
+/** Card skin per deck: the app's own card, warm paper, dark slate, or a soft tint of the palette color. */
+export type Skin = 'default' | 'paper' | 'slate' | 'tint'
+const SKIN_KEY = 'cardSkin'
+const readSkins = (): Record<string, Skin> => { try { return JSON.parse(localStorage.getItem(SKIN_KEY) ?? '{}') } catch { return {} } }
+export const skinFor = (deck: string): Skin => readSkins()[deck] ?? 'default'
+export function setSkin(deck: string, k: Skin) {
+  const m = readSkins()
+  if (k === 'default') delete m[deck]; else m[deck] = k
+  try { localStorage.setItem(SKIN_KEY, JSON.stringify(m)) } catch { /* storage blocked */ }
+}

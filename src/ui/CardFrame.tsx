@@ -34,8 +34,9 @@ export default function CardFrame({ html, css, fontSize = cardSize(), onAccent =
   // rebuild when the deck's typeface preset changes
   useEffect(() => { const on = () => setFontTick((t) => t + 1); addEventListener('memora:cardscale', on); return () => removeEventListener('memora:cardscale', on) }, [])
   const face = FACES[document.documentElement.dataset.cardFace as keyof typeof FACES] ?? FACES.clean
-  const dark = document.documentElement.dataset.theme === 'dark'
-  const color = onAccent ? '#111' : cssVar('--text') || '#111'
+  const skin = document.documentElement.dataset.cardSkin
+  const dark = document.documentElement.dataset.theme === 'dark' || skin === 'slate'
+  const color = onAccent ? '#111' : skin === 'slate' ? '#EEE9DF' : skin === 'paper' ? '#2B2620' : cssVar('--text') || '#111'
   const doc = `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src blob: data:; media-src blob:; style-src 'unsafe-inline'; font-src data:">
 <meta name="color-scheme" content="${dark ? 'dark' : 'light'}">
@@ -66,7 +67,9 @@ body table{margin-left:auto!important;margin-right:auto!important}
 .fit hr~*,.fit #extra,.fit .extra{line-height:1.45!important}
 hr,hr#answer{border:0!important;height:2px!important;opacity:1!important;background:linear-gradient(90deg,transparent,${cssVar('--accent') || '#FF9F1C'},transparent)!important;border-radius:2px;transform-origin:50% 50%;animation:hr-in .7s cubic-bezier(.2,.8,.2,1) both}
 @keyframes hr-in{from{transform:scaleX(0);opacity:0}to{transform:scaleX(1);opacity:1}}@media (prefers-reduced-motion:reduce){hr{animation:none}}
-.cloze{background:${onAccent ? 'rgba(255,255,255,.85)' : `color-mix(in srgb, ${cssVar('--accent')} 30%, transparent)`}!important;color:${onAccent ? '#111' : color}!important;box-shadow:inset 0 -2px 0 ${cssVar('--accent')};border-radius:6px;padding:0 4px;font-weight:600;-webkit-box-decoration-break:clone;box-decoration-break:clone}.cloze *{color:inherit!important;background:transparent!important}</style>
+.cloze:not(.cloze-a){background:${onAccent ? 'rgba(255,255,255,.85)' : `color-mix(in srgb, ${cssVar('--accent')} 30%, transparent)`}!important;color:${onAccent ? '#111' : color}!important;box-shadow:inset 0 -2px 0 ${cssVar('--accent')};border-radius:6px;padding:0 4px;font-weight:600;-webkit-box-decoration-break:clone;box-decoration-break:clone}.cloze *{color:inherit!important;background:transparent!important}
+.cloze-a{color:${color}!important;font-weight:600;border-radius:6px;padding:0 4px;-webkit-box-decoration-break:clone;box-decoration-break:clone;background-color:transparent!important;background-image:linear-gradient(90deg,color-mix(in srgb, ${cssVar('--accent') || '#FF9F1C'} 38%, transparent),color-mix(in srgb, ${cssVar('--accent') || '#FF9F1C'} 26%, transparent))!important;background-repeat:no-repeat!important;background-position:0 0;background-size:0% 100%;box-shadow:inset 0 -2px 0 ${cssVar('--accent') || '#FF9F1C'};animation:sweep .75s cubic-bezier(.2,.8,.2,1) .3s forwards}
+@keyframes sweep{to{background-size:100% 100%}}@media (prefers-reduced-motion:reduce){.cloze-a{animation:none;background-size:100% 100%}}</style>
 </head><body class="card${dark ? ' nightMode night_mode' : ''}">${fit ? `<div class="fit">${html}</div>` : html}</body></html>`
 
   useEffect(() => {
