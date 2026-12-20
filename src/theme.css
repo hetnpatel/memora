@@ -951,8 +951,50 @@ button.side-me:hover { background: color-mix(in srgb, var(--card) 80%, transpare
   [data-menu='open'] .with-nav-main > .page:not(.home):not(.lhome) { max-width: 1316px !important; padding-left: 18px; padding-right: 18px; }
 }
 /* Settings: panels flow into two columns when there's room */
-.settings-cols { columns: 2 400px; column-gap: 20px; }
-.settings-cols > * { break-inside: avoid; margin: 0 0 18px !important; }
+/* Settings: sections with an index (chips on narrow pages, side list on wide) */
+.settings-page { container: settings / inline-size; }
+.settings-layout { display: flex; flex-direction: column; gap: 14px; }
+.set-body { display: flex; flex-direction: column; gap: 22px; min-width: 0; }
+.set-group { display: flex; flex-direction: column; gap: 12px; scroll-margin-top: 128px; }
+.set-group[hidden] { display: none; }
+.set-group > .card { margin: 0 !important; }
+.set-card { display: flex; flex-direction: column; gap: 14px; }
+.set-h h2 { margin: 0; font-size: 18px; font-weight: 500; }
+.set-h p { margin: 2px 0 0; font-size: 13px; }
+.set-rows { display: flex; flex-direction: column; gap: 14px; }
+.palette-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.set-import { align-self: flex-start; display: inline-flex; align-items: center; gap: 8px; background: var(--soft); }
+.set-empty { text-align: center; padding: 40px 0; margin: 0; }
+.set-nav { position: sticky; top: 0; z-index: 6; display: flex; flex-direction: column; gap: 10px; margin: 0 -18px; padding: 8px 18px 10px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: blur(16px) saturate(1.4); backdrop-filter: blur(16px) saturate(1.4);
+  border-bottom: 1px solid color-mix(in srgb, var(--line) 70%, transparent); }
+.set-search { display: flex; align-items: center; gap: 8px; padding: 0 14px; height: 42px; border-radius: 999px; background: var(--soft); color: var(--muted); border: 1px solid transparent; transition: border-color .2s, background .2s; }
+.set-search:focus-within { border-color: var(--line); background: var(--card); }
+.set-search input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; font: inherit; font-size: 15px; color: var(--text); }
+.set-search input::-webkit-search-cancel-button { opacity: .5; }
+.set-links { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; scroll-snap-type: x proximity; margin: 0 -18px; padding: 0 18px; }
+.set-links::-webkit-scrollbar { display: none; }
+.set-link { flex: none; scroll-snap-align: center; display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 999px; border: 0; cursor: pointer;
+  font: inherit; font-size: 14px; color: var(--muted); background: var(--soft); transition: background .25s, color .25s, transform .15s; }
+.set-link:active { transform: scale(.97); }
+.set-link.on { background: var(--primary); color: var(--on-primary); }
+.set-link svg { flex: none; }
+@container settings (min-width: 660px) {
+  .settings-layout { display: grid; grid-template-columns: 184px minmax(0, 1fr); gap: 24px; align-items: start; }
+  .set-nav { top: 16px; margin: 0; padding: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; border: 0; gap: 14px; }
+  .set-links { flex-direction: column; overflow: visible; margin: 0; padding: 0; gap: 2px; }
+  .set-link { height: 40px; width: 100%; justify-content: flex-start; background: transparent; border-radius: 12px; padding: 0 12px; position: relative; }
+  .set-link:hover { background: var(--soft); color: var(--text); }
+  .set-link.on { background: color-mix(in srgb, var(--accent) 18%, var(--soft)); color: var(--text); font-weight: 500; }
+  .set-link.on::before { content: ''; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--accent); }
+  .set-group { scroll-margin-top: 20px; }
+}
+@container settings (min-width: 900px) { .settings-layout { grid-template-columns: 212px minmax(0, 1fr); gap: 32px; } }
+@container settings (min-width: 1060px) {
+  .palette-grid { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .set-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 44px; row-gap: 16px; align-items: center; }
+}
+@media (prefers-reduced-motion: reduce) { .set-link { transition: none; } }
 /* Browse: results beside a collection overview */
 .browse-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 22px; align-items: start; }
 .browse-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
